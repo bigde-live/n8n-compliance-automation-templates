@@ -12,6 +12,13 @@ Production-ready **n8n** workflow templates powered by **[Apify Actors (`yoggu/*
 - **European Accessibility Act (EAA 2025) Auditor:** [https://eaa.bigde.live](https://eaa.bigde.live)
 - **AUSTRAC AML/CTF Tranche 2 Compliance:** [https://austrac.bigde.live](https://austrac.bigde.live)
 - **EU GPSR & Digital Product Passport Suite:** [https://bigde.live](https://bigde.live)
+- **AgentTrustLabs MCP Security & Trust Registry (667+ Servers):** [https://agenttrustlabs.com](https://agenttrustlabs.com)
+- **MCP Rug-Pull & Tool-Poisoning Sentinel:** [https://rugpull.bigde.live](https://rugpull.bigde.live)
+- **EU AI Act Article 50 Provenance & C2PA Engine:** [https://aiact.bigde.live](https://aiact.bigde.live)
+- **EU Cyber Resilience Act (CRA) ENISA & SBOM Hub:** [https://cra.bigde.live](https://cra.bigde.live)
+- **EU Customs €3 De Minimis & IOSS Duty Calculator:** [https://duty.bigde.live](https://duty.bigde.live)
+- **Odoo Human-in-the-Loop MCP Safeguard:** [https://safeguard.bigde.live](https://safeguard.bigde.live)
+- **WooCommerce EU GPSR & Digital Product Passport Plugin:** [https://wordpress.org/plugins/bigde-gpsr-passport-for-woocommerce/](https://wordpress.org/plugins/bigde-gpsr-passport-for-woocommerce/)
 - **Apify Compliance Actors Hub:** [https://apify.com/yoggu](https://apify.com/yoggu)
 
 ---
@@ -26,6 +33,7 @@ Production-ready **n8n** workflow templates powered by **[Apify Actors (`yoggu/*
 | 4 | `workflows/peppol-pintae-ksef-preflight.n8n.json` | Webhook | [`yoggu/einvoice-peppol-pintae-ksef-validator`](https://apify.com/yoggu/einvoice-peppol-pintae-ksef-validator) | [Guide](docs/peppol-pintae-ksef-preflight.md) |
 | 5 | `workflows/shadow-fleet-imo-sanctions-kyc.n8n.json` | Webhook | [`yoggu/shadow-fleet-imo-sanctions-screener`](https://apify.com/yoggu/shadow-fleet-imo-sanctions-screener) | [Guide](docs/shadow-fleet-imo-sanctions-kyc.md) |
 | 6 | `workflows/universal-customs-xml-bridge.n8n.json` | Webhook | [`yoggu/eu-ics2-stopwords-hs6-eori-validator`](https://apify.com/yoggu/eu-ics2-stopwords-hs6-eori-validator) + [`customs.bigde.live/api/validate`](https://customs.bigde.live) | [Guide](docs/universal-customs-xml-bridge.md) |
+| 7 | `workflows/agenttrustlabs-mcp-drift-alert.n8n.json` | Schedule (24h) | [`agenttrustlabs.com/api/v1/verify/:slug`](https://agenttrustlabs.com/docs) + [`agenttrustlabs.com/api/v1/benchmark`](https://agenttrustlabs.com/guides/state-of-mcp-security-2027) | [Guide](docs/agenttrustlabs-mcp-drift-alert.md) |
 
 ---
 
