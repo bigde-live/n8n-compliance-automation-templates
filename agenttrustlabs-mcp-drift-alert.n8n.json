@@ -1,0 +1,203 @@
+{
+  "name": "AgentTrustLabs Daily MCP Schema Drift & Trust Grade Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Overview & What This Solves\nMonitors any public MCP server every 24h using AgentTrustLabs (`agenttrustlabs.com/api/v1/verify/:slug`) and compares against the live 667-server benchmark. Alerts Slack and Telegram immediately if schema drift (`drift_detected`) or a Trust Grade drop (`C/D/F`) occurs.",
+        "height": 220,
+        "width": 380,
+        "color": 4
+      },
+      "id": "sticky-overview",
+      "name": "Overview & What This Solves",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup Steps — 2 Minutes\n1. Set n8n environment variables: `MCP_SERVER_SLUG` (target slug on agenttrustlabs.com), `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, and `TELEGRAM_CHAT_ID`.\n2. Optionally adjust the Schedule Trigger interval.\n3. Test once manually and activate the workflow.",
+        "height": 220,
+        "width": 380,
+        "color": 6
+      },
+      "id": "sticky-setup",
+      "name": "Setup Steps — 2 Minutes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "trigger-daily-drift",
+      "name": "Daily Every 24 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://agenttrustlabs.com/api/v1/verify/{{ $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "verify-mcp-slug",
+      "name": "Verify MCP Server (AgentTrustLabs)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://agenttrustlabs.com/api/v1/benchmark",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "fetch-atl-benchmark",
+      "name": "Fetch Trust Benchmark Baseline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ Boolean($('Verify MCP Server (AgentTrustLabs)').item.json.drift_detected) || ['C', 'D', 'F'].includes(String($('Verify MCP Server (AgentTrustLabs)').item.json.trust_grade || $('Verify MCP Server (AgentTrustLabs)').item.json.grade || 'A').toUpperCase()) }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "check-drift-or-grade",
+      "name": "Drift Detected or Trust Grade Drop?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"🚨 *AgentTrustLabs MCP Security Alert* — Server `{{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}` | Drift Detected: *{{ Boolean($('Verify MCP Server (AgentTrustLabs)').item.json.drift_detected) }}* | Trust Grade: *{{ $('Verify MCP Server (AgentTrustLabs)').item.json.trust_grade || $('Verify MCP Server (AgentTrustLabs)').item.json.grade || 'UNKNOWN' }}* (Benchmark median: {{ $json.median_score || $json.benchmark_score || 'N/A' }}) | Inspect: https://agenttrustlabs.com/api/v1/verify/{{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}\"\n}"
+      },
+      "id": "notify-slack-drift",
+      "name": "Alert Security Channel (Slack)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{$env.TELEGRAM_BOT_TOKEN}}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{ $env.TELEGRAM_CHAT_ID }}\",\n  \"text\": \"🚨 AgentTrustLabs MCP Drift / Trust Grade Alert\\nServer: {{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}\\nDrift Detected: {{ Boolean($('Verify MCP Server (AgentTrustLabs)').item.json.drift_detected) }}\\nTrust Grade: {{ $('Verify MCP Server (AgentTrustLabs)').item.json.trust_grade || $('Verify MCP Server (AgentTrustLabs)').item.json.grade || 'UNKNOWN' }}\\nBenchmark Median: {{ $json.median_score || $json.benchmark_score || 'N/A' }}\\nVerify: https://agenttrustlabs.com/api/v1/verify/{{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}\"\n}"
+      },
+      "id": "notify-telegram-drift",
+      "name": "Alert Security Ops (Telegram)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Every 24 Hours": {
+      "main": [
+        [
+          {
+            "node": "Verify MCP Server (AgentTrustLabs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify MCP Server (AgentTrustLabs)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Trust Benchmark Baseline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Trust Benchmark Baseline": {
+      "main": [
+        [
+          {
+            "node": "Drift Detected or Trust Grade Drop?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drift Detected or Trust Grade Drop?": {
+      "main": [
+        [
+          {
+            "node": "Alert Security Channel (Slack)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Security Ops (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

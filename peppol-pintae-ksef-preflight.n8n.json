@@ -1,0 +1,178 @@
+{
+  "name": "Peppol BIS 3.0, UAE PINT-AE & Poland KSeF Preflight",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Overview & What This Solves\nRuns automated pre-flight validation on e-invoices for Peppol BIS 3.0, UAE PINT-AE, and Poland KSeF before ERP transmission.",
+        "height": 220,
+        "width": 380,
+        "color": 4
+      },
+      "id": "sticky-overview",
+      "name": "Overview & What This Solves",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup Steps — 2 Minutes\n1. Configure your ERP/webhook input and notification channel.\n2. Test with a sample UBL XML payload.\n3. Enable production execution.",
+        "height": 220,
+        "width": 380,
+        "color": 6
+      },
+      "id": "sticky-setup",
+      "name": "Setup Steps — 2 Minutes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "einvoice-preflight",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-invoice",
+      "name": "Stripe / ERP Invoice Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/yoggu~einvoice-peppol-pintae-ksef-validator/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{$env.APIFY_TOKEN}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"operation\": \"{{ $json.body.operation || 'convert_json_to_xml' }}\",\n  \"standard\": \"{{ $json.body.standard || 'AUTO' }}\",\n  \"invoices\": {{ JSON.stringify($json.body.invoices || []) }},\n  \"xmlDocuments\": {{ JSON.stringify($json.body.xmlDocuments || []) }}\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "apify-einvoice",
+      "name": "Convert & Audit e-Invoice XML (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.valid === true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "check-valid",
+      "name": "XML Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ready\": true, \"standard\": $json.standard, \"referenceId\": $json.referenceId, \"xml\": $json.xml } }}"
+      },
+      "id": "return-xml",
+      "name": "Return Compliant XML",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ready\": false, \"blockingCount\": $json.blockingCount, \"summary\": $json.summary } }}"
+      },
+      "id": "return-errors",
+      "name": "Return Blocking Errors",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Stripe / ERP Invoice Webhook": {
+      "main": [
+        [
+          {
+            "node": "Convert & Audit e-Invoice XML (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert & Audit e-Invoice XML (Apify)": {
+      "main": [
+        [
+          {
+            "node": "XML Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "XML Valid?": {
+      "main": [
+        [
+          {
+            "node": "Return Compliant XML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Blocking Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
