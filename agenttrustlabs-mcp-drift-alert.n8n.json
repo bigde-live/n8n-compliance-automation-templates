@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Overview & What This Solves\nMonitors any public MCP server every 24h using AgentTrustLabs (`agenttrustlabs.com/api/v1/verify/:slug`) and compares against the live 667-server benchmark. Alerts Slack and Telegram immediately if schema drift (`drift_detected`) or a Trust Grade drop (`C/D/F`) occurs.",
-        "height": 220,
-        "width": 380,
+        "content": "## Overview & What This Workflow Solves\nAI agents connected to third-party Model Context Protocol (MCP) servers face silent schema drift and tool-poisoning risks (MCP rug pulls), where a remote server changes tool descriptions or injects hidden prompt instructions after initial approval.\n\nThis workflow automatically audits your target MCP server every 24 hours against the free AgentTrustLabs Verification API (`agenttrustlabs.com/api/v1/verify/:slug`) and compares its live status with the global 667-server MCP security benchmark. If `drift_detected` becomes true or the server's Trust Grade drops to `C`, `D`, or `F`, the conditional branch triggers immediate security notifications to both your Slack channel and your Telegram Security Ops group with a direct link to the cryptographic audit report.",
+        "height": 300,
+        "width": 420,
         "color": 4
       },
       "id": "sticky-overview",
@@ -14,14 +14,14 @@
       "typeVersion": 1,
       "position": [
         220,
-        -60
+        -40
       ]
     },
     {
       "parameters": {
-        "content": "## Setup Steps — 2 Minutes\n1. Set n8n environment variables: `MCP_SERVER_SLUG` (target slug on agenttrustlabs.com), `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, and `TELEGRAM_CHAT_ID`.\n2. Optionally adjust the Schedule Trigger interval.\n3. Test once manually and activate the workflow.",
-        "height": 220,
-        "width": 380,
+        "content": "## Setup Steps (2 Minutes) & Customization\n1. **Target Server:** Set the environment variable `MCP_SERVER_SLUG` to the slug of the MCP server you want to monitor (look up any public server slug at `https://agenttrustlabs.com`).\n2. **Slack Alerts:** Set `SLACK_WEBHOOK_URL` in your n8n environment variables to receive formatted markdown security alerts.\n3. **Telegram Alerts (Optional):** Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` if you also want mobile ops alerts, or disable the Telegram node if you only use Slack.\n4. **Testing:** Click **Execute Workflow** manually to verify the live API response and benchmark baseline before activating the 24-hour schedule trigger.",
+        "height": 300,
+        "width": 420,
         "color": 6
       },
       "id": "sticky-setup",
@@ -29,8 +29,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        640,
-        -60
+        680,
+        -40
       ]
     },
     {
