@@ -32,8 +32,8 @@ Production-ready **n8n** workflow templates powered by **[Apify Actors (`yoggu/*
 | 3 | `workflows/eu-epr-lucid-syderep-onboarding.n8n.json` | Webhook | [`yoggu/eu-epr-lucid-syderep-verifier`](https://apify.com/yoggu/eu-epr-lucid-syderep-verifier) | [Guide](docs/eu-epr-lucid-syderep-onboarding.md) |
 | 4 | `workflows/peppol-pintae-ksef-preflight.n8n.json` | Webhook | [`yoggu/einvoice-peppol-pintae-ksef-validator`](https://apify.com/yoggu/einvoice-peppol-pintae-ksef-validator) | [Guide](docs/peppol-pintae-ksef-preflight.md) |
 | 5 | `workflows/shadow-fleet-imo-sanctions-kyc.n8n.json` | Webhook | [`yoggu/shadow-fleet-imo-sanctions-screener`](https://apify.com/yoggu/shadow-fleet-imo-sanctions-screener) | [Guide](docs/shadow-fleet-imo-sanctions-kyc.md) |
-| 6 | `workflows/universal-customs-xml-bridge.n8n.json` | Webhook | [`yoggu/eu-ics2-stopwords-hs6-eori-validator`](https://apify.com/yoggu/eu-ics2-stopwords-hs6-eori-validator) + [`customs.bigde.live/api/validate`](https://customs.bigde.live) | [Guide](docs/universal-customs-xml-bridge.md) |
-| 7 | `workflows/agenttrustlabs-mcp-drift-alert.n8n.json` | Schedule (24h) | [`agenttrustlabs.com/api/v1/verify/:slug`](https://agenttrustlabs.com/docs) + [`agenttrustlabs.com/api/v1/benchmark`](https://agenttrustlabs.com/guides/state-of-mcp-security-2027) | [Guide](docs/agenttrustlabs-mcp-drift-alert.md) |
+| 6 | `workflows/universal-customs-xml-bridge.n8n.json` | Webhook | [`yoggu/eu-ics2-stopwords-hs6-eori-validator`](https://apify.com/yoggu/eu-ics2-stopwords-hs6-eori-validator) + [`customs.bigde.live/v1/audit-transit`](https://customs.bigde.live) | [Guide](docs/universal-customs-xml-bridge.md) |
+| 7 | `workflows/agenttrustlabs-mcp-drift-alert.n8n.json` | Schedule (24h) | [`agenttrustlabs.com/api/v1/verify?target=...`](https://agenttrustlabs.com/docs) + [`agenttrustlabs.com/api/v1/benchmark`](https://agenttrustlabs.com/guides/state-of-mcp-security-2027) | [Guide](docs/agenttrustlabs-mcp-drift-alert.md) |
 
 ---
 
@@ -57,7 +57,7 @@ flowchart LR
   A --> G{"Compliance Gate<br/>Pass / Critical Hit?"}
   G -->|Pass| OK["Respond 200 OK<br/>Approved / Valid XML"]
   G -->|Fail / Critical| ERR["Respond 422 or<br/>Slack Compliance Desk Alert"]
-  A -.->|Customs Bridge| CB["https://customs.bigde.live/api/validate<br/>ICS2 / NCTS / ASYCUDA XML"]
+  A -.->|Customs Bridge| CB["https://customs.bigde.live/v1/audit-transit<br/>T1 Transit & Double-Duty Audit"]
 ```
 
 ---
@@ -65,22 +65,22 @@ flowchart LR
 ## Quick Start (EN / ES)
 
 ### English
-1. **Configure Environment Variables in n8n:**
-   - `APIFY_TOKEN`: Your Apify API token with access to `yoggu/*` Actors.
-   - `SLACK_WEBHOOK_URL`: Incoming Slack or Discord webhook URL for real-time alerts.
-2. **Import Workflow:**
+1. **Import Workflow:**
    - In n8n, open **Workflows → Import from File** and select any `.n8n.json` file from `workflows/`.
+2. **Connect Native Credentials:**
+   - Attach an **HTTP Bearer Auth** credential (your Apify API token) to the Apify HTTP Request node (not required for the AgentTrustLabs template).
+   - Connect your native **Slack** and **Telegram** credentials to the alert nodes and update the configuration Set node (`slack_channel`, `telegram_chat_id`, targets/watchlist).
 3. **Test & Activate:**
-   - Run a test execution with sample payload (or wait for the schedule trigger) and toggle the workflow **Active**.
+   - Click **Execute Workflow** to test with the preloaded sample/live data and toggle the workflow **Active**.
 
 ### Español
-1. **Configura las Variables de Entorno en n8n:**
-   - `APIFY_TOKEN`: Tu token de API de Apify con acceso a los Actors `yoggu/*`.
-   - `SLACK_WEBHOOK_URL`: URL de webhook entrante de Slack o Discord para alertas en tiempo real.
-2. **Importa el Workflow:**
+1. **Importa el Workflow:**
    - En n8n, ve a **Workflows → Import from File** y selecciona cualquiera de los archivos `.n8n.json` de `workflows/`.
+2. **Conecta Credenciales Nativas:**
+   - Asocia una credencial **HTTP Bearer Auth** (tu token de API de Apify) al nodo HTTP Request de Apify (no hace falta en la plantilla de AgentTrustLabs).
+   - Conecta tus credenciales nativas de **Slack** y **Telegram** en los nodos de alerta y ajusta el nodo Set de configuración.
 3. **Prueba y Activa:**
-   - Ejecuta una prueba con el payload de ejemplo de cada guía en `docs/` y activa el workflow.
+   - Pulsa **Execute Workflow** para probar con los datos de ejemplo/en vivo y activa el workflow.
 
 ---
 

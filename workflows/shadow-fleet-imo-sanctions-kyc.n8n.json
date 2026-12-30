@@ -1,84 +1,627 @@
 {
-  "name": "Shadow-Fleet IMO Sanctions & Flag KYC Screener",
+  "name": "Maritime Shadow-Fleet IMO Sanctions & Flag KYC Screener",
   "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow screens maritime vessels for **US OFAC SDN**, **EU Consolidated Annex XLII**, **UK FCDO OFSI** sanctions, **IMO check-digit validity**, and **MMSI flag discrepancies** via a synchronous KYC webhook.\n\n1. **IMO/MMSI Validation & Batching:** Accepts `POST /webhook/vessel-sanctions-kyc` (or a manual test with sample vessels), validates 7-digit IMO check-digit math locally, and returns HTTP `400` on invalid vessel inputs.\n2. **Live Sanctions Screening:** Calls the Apify **Shadow-Fleet & Tanker IMO Sanctions Screener** Actor with Bearer auth (`enableLiveSync: true`, `enableFuzzyNameMatch: true`). Outages return HTTP `502` and alert Slack.\n3. **Risk & Escalation Routing:** Evaluates `sanction_status`, `risk_level`, `flagDiscrepancy`, and `operationalRestrictions`, routing `BLOCK_CRITICAL` (HTTP `403` + Slack + Telegram), `ENHANCED_DUE_DILIGENCE` (HTTP `202` + Slack), or `CLEAR` (HTTP `200`).\n\n### Setup\n1. Connect an **HTTP Bearer Auth** credential (your Apify API token) to **Screen Vessel Sanctions (Apify)**.\n2. Connect your **Slack** credential to the Slack nodes and **Telegram** credential to **Alert Sanctions Block (Telegram)**.\n3. Update `slack_channel` and `telegram_chat_id` in **KYC Screening Configuration**.\n4. Click **Execute Workflow** to test before activating the webhook.\n\n### Customization\n- Toggle `enable_live_sync` or `enable_fuzzy_match` in **KYC Screening Configuration**.",
+        "height": 680,
+        "width": 480,
+        "color": 1
+      },
+      "id": "sf-sticky-0001-0001-4000-8000-000000000001",
+      "name": "Overview & Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 1: Triggers & IMO Check-Digit Gate\nReceives chartering/KYC webhooks or manual test vessels and validates IMO checksums before API screening.",
+        "height": 540,
+        "width": 980,
+        "color": 7
+      },
+      "id": "sf-sticky-0001-0001-4000-8000-000000000002",
+      "name": "Section 1: Triggers & IMO Check-Digit Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 2: Sanctions & Flag Screening\nQueries OFAC/EU/UK sanctions feeds with Bearer auth and handles API outages with HTTP 502 + Slack.",
+        "height": 540,
+        "width": 480,
+        "color": 7
+      },
+      "id": "sf-sticky-0001-0001-4000-8000-000000000003",
+      "name": "Section 2: Sanctions & Flag Screening",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 3: Risk & Restrictions Assessment\nEvaluates sanction status, shadow-fleet indicators, and flag discrepancies into BLOCK_CRITICAL, EDD, or CLEAR.",
+        "height": 420,
+        "width": 480,
+        "color": 7
+      },
+      "id": "sf-sticky-0001-0001-4000-8000-000000000004",
+      "name": "Section 3: Risk & Restrictions Assessment",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 4: KYC Responses & Compliance Desk Alerts\nReturns 403 Sanctions Block, 202 EDD Review, or 200 Vessel Cleared and alerts Slack + Telegram.",
+        "height": 680,
+        "width": 740,
+        "color": 7
+      },
+      "id": "sf-sticky-0001-0001-4000-8000-000000000005",
+      "name": "Section 4: KYC Responses & Compliance Desk Alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        80
+      ]
+    },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "vessel-sanctions-kyc",
-        "responseMode": "lastNode",
+        "responseMode": "responseNode",
         "options": {}
       },
-      "id": "webhook-vessel",
+      "id": "sf-node-0001-0001-4000-8000-000000000001",
       "name": "Chartering / KYC Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "sf-node-0001-0001-4000-8000-000000000002",
+      "name": "Manual Sample Vessel Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sf-cfg-slack",
+              "name": "slack_channel",
+              "value": "#maritime-compliance",
+              "type": "string"
+            },
+            {
+              "id": "sf-cfg-tg",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "sf-cfg-live",
+              "name": "enable_live_sync",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "sf-cfg-fuzzy",
+              "name": "enable_fuzzy_match",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "sf-cfg-sample",
+              "name": "sample_vessels",
+              "value": "={{ [ { \"vesselId\": \"CONTAINER-03\", \"imo\": \"9778791\", \"vesselName\": \"MADRID MAERSK\", \"mmsi\": \"219022645\", \"declaredFlag\": \"Denmark\" }, { \"vesselId\": \"TANKER-01\", \"imo\": \"9421960\", \"vesselName\": \"SCF PRIMORYE\", \"mmsi\": \"273456789\", \"declaredFlag\": \"Russia\" } ] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000003",
+      "name": "KYC Screening Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $input.first()?.json || {};\nlet webhookBody = null;\ntry {\n  webhookBody = $('Chartering / KYC Webhook').first()?.json?.body ?? $('Chartering / KYC Webhook').first()?.json ?? null;\n} catch {\n  webhookBody = null;\n}\n\nconst hasWebhook = webhookBody && typeof webhookBody === 'object' && Object.keys(webhookBody).length > 0;\nconst rawVessels = hasWebhook\n  ? (Array.isArray(webhookBody.vessels) ? webhookBody.vessels : [webhookBody])\n  : (Array.isArray(cfg.sample_vessels) ? cfg.sample_vessels : []);\n\nconst isValidImoCheckDigit = (rawImo) => {\n  const digits = String(rawImo || '').replace(/^IMO\\s*/i, '').replace(/\\D/g, '');\n  if (digits.length !== 7) return false;\n  let sum = 0;\n  for (let i = 0; i < 6; i++) sum += Number(digits[i]) * (7 - i);\n  return (sum % 10) === Number(digits[6]);\n};\n\nconst errors = [];\nconst normalized = [];\nif (rawVessels.length === 0) {\n  errors.push('At least one vessel object is required.');\n}\n\nfor (let idx = 0; idx < rawVessels.length; idx++) {\n  const v = rawVessels[idx] || {};\n  const imo = v.imo !== undefined && v.imo !== null ? String(v.imo).replace(/^IMO\\s*/i, '').trim() : '';\n  const vesselName = String(v.vesselName || '').trim();\n  const mmsi = v.mmsi !== undefined && v.mmsi !== null ? String(v.mmsi).trim() : '';\n  const declaredFlag = String(v.declaredFlag || '').trim();\n  const vesselId = String(v.vesselId || `VESSEL-KYC-${idx + 1}`).trim();\n\n  if (!imo && !vesselName) {\n    errors.push(`Vessel[${idx}] requires either imo or vesselName.`);\n    continue;\n  }\n  if (imo && !isValidImoCheckDigit(imo)) {\n    errors.push(`Vessel[${idx}] (${vesselId}) has invalid 7-digit IMO check digit: '${imo}'.`);\n    continue;\n  }\n  normalized.push({\n    vesselId,\n    imo: imo || undefined,\n    vesselName: vesselName || undefined,\n    mmsi: mmsi || undefined,\n    declaredFlag: declaredFlag || undefined,\n  });\n}\n\nif (errors.length > 0) {\n  return [{\n    json: {\n      is_valid: false,\n      validation_errors: errors,\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    is_valid: true,\n    validation_errors: [],\n    apifyInput: {\n      vessels: normalized,\n      enableLiveSync: cfg.enable_live_sync !== false,\n      includeHeavyUkLiveSync: false,\n      liveSyncTimeoutMs: 20000,\n      enableFuzzyNameMatch: cfg.enable_fuzzy_match !== false,\n    },\n  },\n}];"
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000004",
+      "name": "Validate IMO/MMSI & Build Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sf-cond-valid",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000005",
+      "name": "Vessel Payload Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"status\": \"INVALID_VESSEL_INPUT\", \"errors\": $json.validation_errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000006",
+      "name": "Respond 400 Invalid Vessel Input",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        560
+      ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/yoggu~shadow-fleet-imo-sanctions-screener/run-sync-get-dataset-items",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "token", "value": "={{$env.APIFY_TOKEN}}" }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"vessels\": [\n    {\n      \"vesselId\": \"{{ $json.body.vesselId || 'VESSEL-KYC-01' }}\",\n      \"imo\": \"{{ $json.body.imo }}\",\n      \"vesselName\": \"{{ $json.body.vesselName }}\",\n      \"mmsi\": \"{{ $json.body.mmsi }}\",\n      \"declaredFlag\": \"{{ $json.body.declaredFlag }}\"\n    }\n  ],\n  \"enableLiveSync\": true,\n  \"liveSyncTimeoutMs\": 20000,\n  \"enableFuzzyNameMatch\": true\n}",
-        "options": { "timeout": 120000 }
+        "jsonBody": "={{ JSON.stringify($json.apifyInput) }}",
+        "options": {
+          "timeout": 120000
+        }
       },
-      "id": "apify-shadow",
+      "id": "sf-node-0001-0001-4000-8000-000000000007",
       "name": "Screen Vessel Sanctions (Apify)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [500, 300]
+      "position": [
+        1260,
+        320
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "conditions": {
-          "string": [
-            {
-              "value1": "={{ $json.risk_level }}",
-              "operation": "equals",
-              "value2": "CRITICAL"
-            }
-          ]
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"status\": \"SCREENING_UNAVAILABLE\", \"error\": $json.error?.message || $json.message || \"Upstream sanctions screening failed\" } }}",
+        "options": {
+          "responseCode": 502
         }
       },
-      "id": "check-critical",
-      "name": "Is CRITICAL Sanctions Hit?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [760, 300]
+      "id": "sf-node-0001-0001-4000-8000-000000000008",
+      "name": "Respond 502 Screening Unavailable",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        460
+      ]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{$env.SLACK_WEBHOOK_URL}}",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"text\": \"🚨 *SANCTIONS BLOCK* IMO {{ $json.imo }} ({{ $json.vesselName }}): {{ $json.sanction_status }} | Lists: {{ ($json.matched_lists || []).join(', ') }} | Action: {{ $json.recommendedAction }}\"\n}"
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('KYC Screening Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ `🚨 *Maritime KYC Outage*: ${$json.error?.message || $json.message || 'Apify sanctions screener failed'}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
       },
-      "id": "slack-block",
-      "name": "Alert Compliance Desk (Slack)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1020, 200]
+      "id": "sf-node-0001-0001-4000-8000-000000000009",
+      "name": "Alert KYC Outage (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().map(({ json }) => {\n  const vesselId = String(json.vesselId || 'VESSEL-KYC');\n  const imo = json.imo || null;\n  const vesselName = String(json.vesselName || 'Unknown Vessel');\n  const sanctionStatus = String(json.sanction_status || 'CLEAR');\n  const riskLevel = String(json.risk_level || 'LOW');\n  const matchedLists = Array.isArray(json.matched_lists) ? json.matched_lists : [];\n  const regimes = Array.isArray(json.regimes) ? json.regimes : [];\n  const flagDiscrepancy = Boolean(json.flagDiscrepancy);\n  const decodedFlag = json.decodedFlag || 'N/A';\n  const shadowIndicators = Array.isArray(json.shadow_fleet_indicators) ? json.shadow_fleet_indicators : [];\n  const recommendedAction = String(json.recommendedAction || 'PROCEED');\n\n  let kycDecision = 'CLEAR';\n  if (riskLevel === 'CRITICAL' || sanctionStatus === 'SANCTIONED_IMO_EXACT') {\n    kycDecision = 'BLOCK_CRITICAL';\n  } else if (riskLevel === 'HIGH' || riskLevel === 'ELEVATED' || sanctionStatus === 'NAME_ALIAS_MATCH_REVIEW' || flagDiscrepancy || shadowIndicators.length > 0) {\n    kycDecision = 'ENHANCED_DUE_DILIGENCE';\n  }\n\n  const icon = kycDecision === 'BLOCK_CRITICAL' ? '🚨' : '⚠️';\n  const slackMessage = [\n    `${icon} *Maritime KYC ${kycDecision}* — *${vesselName}* (IMO: ${imo || 'N/A'})`,\n    `• *Sanction Status:* ${sanctionStatus} | *Risk Level:* ${riskLevel}`,\n    `• *Lists:* ${matchedLists.length > 0 ? matchedLists.join(', ') : 'None'} | *Flag:* ${decodedFlag} (Discrepancy: ${flagDiscrepancy ? 'YES' : 'No'})`,\n    `• *Shadow-Fleet Indicators:* ${shadowIndicators.length > 0 ? shadowIndicators.join('; ') : 'None'}`,\n    `• *Recommended Action:* ${recommendedAction}`,\n  ].join('\\n');\n\n  const telegramMessage = [\n    `${icon} *SANCTIONS ${kycDecision}*`,\n    `*Vessel:* ${vesselName} (IMO ${imo || 'N/A'})`,\n    `*Status:* ${sanctionStatus} | *Risk:* ${riskLevel}`,\n    `*Lists:* ${matchedLists.join(', ') || 'None'}`,\n    `*Action:* ${recommendedAction}`,\n  ].join('\\n');\n\n  return {\n    json: {\n      kyc_decision: kycDecision,\n      cleared: kycDecision === 'CLEAR',\n      vesselId,\n      imo,\n      vesselName,\n      sanction_status: sanctionStatus,\n      risk_level: riskLevel,\n      matched_lists: matchedLists,\n      regimes,\n      flagDiscrepancy,\n      decodedFlag,\n      shadow_fleet_indicators: shadowIndicators,\n      operationalRestrictions: json.operationalRestrictions || null,\n      recommendedAction,\n      slack_message: slackMessage,\n      telegram_message: telegramMessage,\n    },\n  };\n});"
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000010",
+      "name": "Assess Risk, Restrictions & Escalation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "sf-rule-block",
+                    "leftValue": "={{ $json.kyc_decision }}",
+                    "rightValue": "BLOCK_CRITICAL",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "BLOCK_CRITICAL"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "sf-rule-edd",
+                    "leftValue": "={{ $json.kyc_decision }}",
+                    "rightValue": "ENHANCED_DUE_DILIGENCE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ENHANCED_DUE_DILIGENCE"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000011",
+      "name": "Route by Sanctions Risk",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"kyc_decision\": $json.kyc_decision, \"imo\": $json.imo, \"vesselName\": $json.vesselName, \"sanction_status\": $json.sanction_status, \"matched_lists\": $json.matched_lists, \"recommendedAction\": $json.recommendedAction } }}",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000012",
+      "name": "Respond 403 Sanctions Block",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('KYC Screening Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000013",
+      "name": "Alert Sanctions Block (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2580,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('KYC Screening Configuration').first().json.telegram_chat_id }}",
+        "text": "={{ $json.telegram_message }}",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "disable_web_page_preview": true,
+          "appendAttribution": false
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000014",
+      "name": "Alert Sanctions Block (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2760,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"kyc_decision\": $json.kyc_decision, \"imo\": $json.imo, \"vesselName\": $json.vesselName, \"risk_level\": $json.risk_level, \"flagDiscrepancy\": $json.flagDiscrepancy, \"recommendedAction\": $json.recommendedAction } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000015",
+      "name": "Respond 202 Manual KYC Review",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('KYC Screening Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000016",
+      "name": "Alert EDD Review Needed (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2580,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": true, \"kyc_decision\": $json.kyc_decision, \"imo\": $json.imo, \"vesselName\": $json.vesselName, \"sanction_status\": $json.sanction_status, \"decodedFlag\": $json.decodedFlag } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "sf-node-0001-0001-4000-8000-000000000017",
+      "name": "Respond 200 Vessel Cleared",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        540
+      ]
     }
   ],
   "connections": {
     "Chartering / KYC Webhook": {
-      "main": [[{ "node": "Screen Vessel Sanctions (Apify)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "KYC Screening Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Sample Vessel Test": {
+      "main": [
+        [
+          {
+            "node": "KYC Screening Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KYC Screening Configuration": {
+      "main": [
+        [
+          {
+            "node": "Validate IMO/MMSI & Build Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate IMO/MMSI & Build Batch": {
+      "main": [
+        [
+          {
+            "node": "Vessel Payload Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vessel Payload Valid?": {
+      "main": [
+        [
+          {
+            "node": "Screen Vessel Sanctions (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Invalid Vessel Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Screen Vessel Sanctions (Apify)": {
-      "main": [[{ "node": "Is CRITICAL Sanctions Hit?", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Assess Risk, Restrictions & Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 502 Screening Unavailable",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert KYC Outage (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Is CRITICAL Sanctions Hit?": {
-      "main": [[{ "node": "Alert Compliance Desk (Slack)", "type": "main", "index": 0 }], []]
+    "Assess Risk, Restrictions & Escalation": {
+      "main": [
+        [
+          {
+            "node": "Route by Sanctions Risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Sanctions Risk": {
+      "main": [
+        [
+          {
+            "node": "Respond 403 Sanctions Block",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Sanctions Block (Slack)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Sanctions Block (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 202 Manual KYC Review",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert EDD Review Needed (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Vessel Cleared",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "settings": { "executionOrder": "v1" },
-  "meta": { "templateCredsSetupCompleted": false }
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
 }

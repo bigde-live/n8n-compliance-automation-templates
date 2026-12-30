@@ -1,101 +1,563 @@
 {
-  "name": "Universal Customs XML Bridge (ICS2 + customs.bigde.live)",
+  "name": "EU ICS2 Stop-Words, HS6 & EORI Pre-Flight + Universal Customs Transit Bridge",
   "nodes": [
     {
       "parameters": {
-        "content": "## Overview & What This Solves\nConverts and validates customs declarations (ICS2 / ASYCUDA / NCTS) via `customs.bigde.live` before border submission.",
-        "height": 220,
-        "width": 380,
-        "color": 4
+        "content": "### How it works\nThis workflow prevents **EU ICS2** air/maritime cargo holds and **cross-border double-duty transit** risks before customs filing.\n\n1. **Shipment Validation & Normalization:** Accepts `POST /webhook/customs-xml-preflight` (or a manual test with sample cargo lines), normalizes `cargoLines` (`hsCode`, `consigneeEori`, `transportMode`), and optionally reads `customsXmlPayload` + `sourceFormat`.\n2. **ICS2 Pre-Arrival Audit:** Calls the Apify **EU ICS2 Pre-Arrival Cargo Validator** Actor with Bearer auth (`enableLiveEoriLookup: true`, `strictMode: true`). Blocked lines (`ensReady === false`) immediately return HTTP `422` and alert Slack.\n3. **Universal Customs Transit Shield:** When `customsXmlPayload` is provided and ICS2 passes, it calls `POST https://customs.bigde.live/v1/audit-transit` to check T1 transit guarantee coverage and double-duty exposure (`GREEN`/`AMBER` -> HTTP `200`, `RED` -> HTTP `422` + Slack alert).\n\n### Setup\n1. Connect an **HTTP Bearer Auth** credential (your Apify API token) to **Validate ICS2 Stop-Words, HS & EORI (Apify)**.\n2. Connect your **Slack** credential to the three Slack nodes and set `slack_channel` in **Customs Bridge Configuration**.\n3. Click **Execute Workflow** to test the sample manifest before activating the webhook.\n\n### Customization\n- Toggle `strict_ics2_mode` or `enable_live_eori` in **Customs Bridge Configuration**.\n- Pass `customsXmlPayload` (ASYCUDA, WCO DMS, NCTS P5, CargoWise, or EDIFACT) in the webhook body to enable transit auditing.",
+        "height": 680,
+        "width": 480,
+        "color": 1
       },
-      "id": "sticky-overview",
-      "name": "Overview & What This Solves",
+      "id": "cust-sticky-0001-0001-4000-8000-000000000001",
+      "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        220,
-        40
+        -360,
+        120
       ]
     },
     {
       "parameters": {
-        "content": "## Setup Steps — 2 Minutes\n1. Set your `CUSTOMS_BRIDGE_API_KEY` environment variable or HTTP Header Auth credential.\n2. Send a sample XML/JSON declaration.\n3. Activate the workflow.",
-        "height": 220,
-        "width": 380,
-        "color": 6
+        "content": "## Section 1: Triggers & Manifest Validation\nReceives ERP shipment webhooks or manual test cargo lines and normalizes hsCode and consigneeEori fields.",
+        "height": 540,
+        "width": 980,
+        "color": 7
       },
-      "id": "sticky-setup",
-      "name": "Setup Steps — 2 Minutes",
+      "id": "cust-sticky-0001-0001-4000-8000-000000000002",
+      "name": "Section 1: Triggers & Manifest Validation",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        640,
-        40
+        160,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 2: ICS2 Stop-Word, HS & EORI Audit\nRuns EU ICS2 validation via Apify with Bearer auth and routes API outages to HTTP 502 + Slack.",
+        "height": 540,
+        "width": 480,
+        "color": 7
+      },
+      "id": "cust-sticky-0001-0001-4000-8000-000000000003",
+      "name": "Section 2: ICS2 Stop-Word, HS & EORI Audit",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 3: ICS2 Verdict & Routing Gate\nAggregates line-level ICS2 verdicts and routes to 422 Hold, Transit Audit, or 200 ICS2 ENS Ready.",
+        "height": 420,
+        "width": 480,
+        "color": 7
+      },
+      "id": "cust-sticky-0001-0001-4000-8000-000000000004",
+      "name": "Section 3: ICS2 Verdict & Routing Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 4: Transit Shield & Filing Responses\nAudits cross-border T1 transit exposure on customs.bigde.live and returns synchronous 200/422/502 responses.",
+        "height": 760,
+        "width": 1060,
+        "color": 7
+      },
+      "id": "cust-sticky-0001-0001-4000-8000-000000000005",
+      "name": "Section 4: Transit Shield & Filing Responses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        60
       ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "customs-xml-preflight",
-        "responseMode": "lastNode",
+        "responseMode": "responseNode",
         "options": {}
       },
-      "id": "webhook-customs",
+      "id": "cust-node-0001-0001-4000-8000-000000000001",
       "name": "ERP Shipment Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        220,
-        300
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "cust-node-0001-0001-4000-8000-000000000002",
+      "name": "Manual Sample Shipment Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cust-cfg-slack",
+              "name": "slack_channel",
+              "value": "#customs-ops",
+              "type": "string"
+            },
+            {
+              "id": "cust-cfg-strict",
+              "name": "strict_ics2_mode",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cust-cfg-eori",
+              "name": "enable_live_eori",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cust-cfg-mode",
+              "name": "default_transport_mode",
+              "value": "MARITIME",
+              "type": "string"
+            },
+            {
+              "id": "cust-cfg-sample",
+              "name": "sample_cargo_lines",
+              "value": "={{ [ { \"lineId\": \"LINE-001\", \"description\": \"Men's 100% cotton knitted short-sleeve polo shirts for retail sale\", \"hsCode\": \"61051000\", \"consigneeEori\": \"FR35600000000048\", \"transportMode\": \"MARITIME\" } ] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000003",
+      "name": "Customs Bridge Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $input.first()?.json || {};\nlet webhookBody = null;\ntry {\n  webhookBody = $('ERP Shipment Webhook').first()?.json?.body ?? $('ERP Shipment Webhook').first()?.json ?? null;\n} catch {\n  webhookBody = null;\n}\n\nconst hasWebhook = webhookBody && typeof webhookBody === 'object' && Object.keys(webhookBody).length > 0;\nconst rawLines = hasWebhook\n  ? (Array.isArray(webhookBody.cargoLines) ? webhookBody.cargoLines : [])\n  : (Array.isArray(cfg.sample_cargo_lines) ? cfg.sample_cargo_lines : []);\n\nconst customsXmlPayload = hasWebhook && typeof webhookBody.customsXmlPayload === 'string'\n  ? webhookBody.customsXmlPayload.trim()\n  : '';\nconst sourceFormat = hasWebhook && typeof webhookBody.sourceFormat === 'string'\n  ? webhookBody.sourceFormat.trim()\n  : undefined;\n\nconst errors = [];\nif (rawLines.length === 0) {\n  errors.push('cargoLines array must contain at least one item.');\n}\n\nconst cargoLines = rawLines.map((line, idx) => {\n  const desc = String(line?.description || '').trim();\n  if (!desc) errors.push(`cargoLines[${idx}].description is required.`);\n  return {\n    lineId: String(line?.lineId || `LINE-${idx + 1}`).trim(),\n    description: desc,\n    hsCode: String(line?.hsCode || line?.hs6 || '').trim() || undefined,\n    consigneeEori: String(line?.consigneeEori || line?.eori || '').trim() || undefined,\n    transportMode: String(line?.transportMode || cfg.default_transport_mode || 'MARITIME').trim().toUpperCase(),\n  };\n});\n\nif (errors.length > 0) {\n  return [{\n    json: {\n      is_valid: false,\n      validation_errors: errors,\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    is_valid: true,\n    validation_errors: [],\n    customsXmlPayload,\n    sourceFormat: sourceFormat || null,\n    apifyInput: {\n      cargoLines,\n      defaultTransportMode: cfg.default_transport_mode || 'MARITIME',\n      enableLiveEoriLookup: cfg.enable_live_eori !== false,\n      liveLookupTimeoutMs: 5000,\n      strictMode: cfg.strict_ics2_mode !== false,\n    },\n  },\n}];"
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000004",
+      "name": "Validate Shipment & Normalize Cargo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cust-cond-valid",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000005",
+      "name": "Shipment Payload Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"status\": \"INVALID_MANIFEST\", \"errors\": $json.validation_errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000006",
+      "name": "Respond 400 Invalid Manifest",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        560
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/yoggu~eu-ics2-stopwords-hs6-eori-validator/run-sync-get-dataset-items",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "token",
-              "value": "={{$env.APIFY_TOKEN}}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"cargoLines\": {{ JSON.stringify($json.body.cargoLines || []) }},\n  \"enableLiveEoriLookup\": true,\n  \"strictMode\": true\n}",
+        "jsonBody": "={{ JSON.stringify($json.apifyInput) }}",
         "options": {
           "timeout": 120000
         }
       },
-      "id": "apify-ics2",
-      "name": "Validate ICS2 Stop-Words & EORI (Apify)",
+      "id": "cust-node-0001-0001-4000-8000-000000000007",
+      "name": "Validate ICS2 Stop-Words, HS & EORI (Apify)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        480,
+        1260,
+        320
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"status\": \"ICS2_VALIDATOR_ERROR\", \"error\": $json.error?.message || $json.message || \"Upstream ICS2 validator failed\" } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000008",
+      "name": "Respond 502 ICS2 Validator Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Customs Bridge Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ `🚨 *Customs Bridge API Error*: ${$json.error?.message || $json.message || 'Upstream customs API failed'}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000009",
+      "name": "Alert Customs API Error (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const manifest = $('Validate Shipment & Normalize Cargo').first().json || {};\nconst lines = $input.all().map((i) => i.json);\n\nconst blockedLines = lines.filter((l) => !Boolean(l.ensReady));\nconst hasXml = Boolean(manifest.customsXmlPayload && String(manifest.customsXmlPayload).trim().length > 0);\n\nlet route = 'ICS2_READY_NO_XML';\nif (blockedLines.length > 0) {\n  route = 'ICS2_BLOCKED';\n} else if (hasXml) {\n  route = 'RUN_TRANSIT_AUDIT';\n}\n\nconst issueSummary = blockedLines\n  .map((l) => `${l.lineId}: ${l.verdict} (${l.doNotLoadRisk || 'HIGH'})`)\n  .join(' | ');\n\nconst slackMessage = [\n  `🛑 *EU ICS2 DO NOT LOAD* (${blockedLines.length}/${lines.length} lines blocked)`,\n  `• *Blocked Lines:* ${issueSummary || 'See manifest details'}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    route,\n    ics2_ens_ready: blockedLines.length === 0,\n    total_lines: lines.length,\n    blocked_count: blockedLines.length,\n    lines,\n    customsXmlPayload: manifest.customsXmlPayload || null,\n    sourceFormat: manifest.sourceFormat || null,\n    slack_message: slackMessage,\n  },\n}];"
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000010",
+      "name": "Aggregate ICS2 Verdicts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
         300
       ]
     },
     {
       "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cust-rule-blocked",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "ICS2_BLOCKED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ICS2_BLOCKED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cust-rule-transit",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "RUN_TRANSIT_AUDIT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "RUN_TRANSIT_AUDIT"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000011",
+      "name": "Route ICS2 & Transit Gate",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"status\": \"ICS2_DO_NOT_LOAD\", \"blocked_count\": $json.blocked_count, \"lines\": $json.lines } }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000012",
+      "name": "Respond 422 Do Not Load (ICS2)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Customs Bridge Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000013",
+      "name": "Alert ICS2 Hold (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2580,
+        120
+      ]
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "url": "https://customs.bigde.live/api/validate",
+        "url": "https://customs.bigde.live/v1/audit-transit",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"manifest\": {{ JSON.stringify($json) }},\n  \"source\": \"n8n-universal-customs-bridge\"\n}",
+        "jsonBody": "={{ JSON.stringify({ payload: $json.customsXmlPayload, sourceFormat: $json.sourceFormat || undefined }) }}",
         "options": {
           "timeout": 60000
         }
       },
-      "id": "bigde-customs",
-      "name": "Bridge to customs.bigde.live",
+      "id": "cust-node-0001-0001-4000-8000-000000000014",
+      "name": "Audit Transit & Double-Duty (customs.bigde.live)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        760,
+        2320,
+        320
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"status\": \"TRANSIT_BRIDGE_ERROR\", \"error\": $json.error?.message || $json.message || \"Transit audit failed\" } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000015",
+      "name": "Respond 502 Transit Bridge Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2580,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ics2 = $('Aggregate ICS2 Verdicts').first().json || {};\nconst auditRes = $input.first()?.json || {};\nconst transitAudit = auditRes.transitAudit || {};\nconst status = String(transitAudit.status || 'GREEN').toUpperCase();\nconst doubleDuty = Boolean(transitAudit.doubleDutyExposure);\n\nconst slackMessage = [\n  `🚨 *Customs Transit Shield RED* — Dossier \\`${auditRes.dossierId || 'N/A'}\\` (${auditRes.sourceFormat || 'AUTO'})`,\n  `• *Double-Duty Exposure:* ${doubleDuty ? 'YES' : 'No'} | *Recommended Bond:* ${transitAudit.recommendedBondAmount || 0} ${transitAudit.currency || 'EUR'}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    cleared: status !== 'RED',\n    ics2_ens_ready: Boolean(ics2.ics2_ens_ready),\n    total_lines: ics2.total_lines || 0,\n    transit_status: status,\n    dossierId: auditRes.dossierId || null,\n    sourceFormat: auditRes.sourceFormat || null,\n    transitAudit,\n    slack_message: slackMessage,\n  },\n}];"
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000016",
+      "name": "Combine ICS2 & Transit Verdict",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2580,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cust-cond-red",
+              "leftValue": "={{ $json.transit_status }}",
+              "rightValue": "RED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000017",
+      "name": "Transit Status RED?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": false, \"status\": \"TRANSIT_RISK_RED\", \"dossierId\": $json.dossierId, \"transitAudit\": $json.transitAudit } }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000018",
+      "name": "Respond 422 Transit Risk Block",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Customs Bridge Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000019",
+      "name": "Alert Double-Duty Risk (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3040,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": true, \"status\": \"CLEARED_FOR_FILING\", \"ics2_ens_ready\": $json.ics2_ens_ready, \"dossierId\": $json.dossierId, \"transitAudit\": $json.transitAudit } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000020",
+      "name": "Respond 200 Cleared for Filing",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3040,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"cleared\": true, \"status\": \"ICS2_ENS_READY\", \"total_lines\": $json.total_lines, \"lines\": $json.lines } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "cust-node-0001-0001-4000-8000-000000000021",
+      "name": "Respond 200 ICS2 ENS Ready",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        660
       ]
     }
   ],
@@ -104,18 +566,179 @@
       "main": [
         [
           {
-            "node": "Validate ICS2 Stop-Words & EORI (Apify)",
+            "node": "Customs Bridge Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate ICS2 Stop-Words & EORI (Apify)": {
+    "Manual Sample Shipment Test": {
       "main": [
         [
           {
-            "node": "Bridge to customs.bigde.live",
+            "node": "Customs Bridge Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customs Bridge Configuration": {
+      "main": [
+        [
+          {
+            "node": "Validate Shipment & Normalize Cargo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Shipment & Normalize Cargo": {
+      "main": [
+        [
+          {
+            "node": "Shipment Payload Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shipment Payload Valid?": {
+      "main": [
+        [
+          {
+            "node": "Validate ICS2 Stop-Words, HS & EORI (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Invalid Manifest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate ICS2 Stop-Words, HS & EORI (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Aggregate ICS2 Verdicts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 502 ICS2 Validator Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Customs API Error (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate ICS2 Verdicts": {
+      "main": [
+        [
+          {
+            "node": "Route ICS2 & Transit Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route ICS2 & Transit Gate": {
+      "main": [
+        [
+          {
+            "node": "Respond 422 Do Not Load (ICS2)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert ICS2 Hold (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit Transit & Double-Duty (customs.bigde.live)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 ICS2 ENS Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Transit & Double-Duty (customs.bigde.live)": {
+      "main": [
+        [
+          {
+            "node": "Combine ICS2 & Transit Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 502 Transit Bridge Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Customs API Error (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine ICS2 & Transit Verdict": {
+      "main": [
+        [
+          {
+            "node": "Transit Status RED?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transit Status RED?": {
+      "main": [
+        [
+          {
+            "node": "Respond 422 Transit Risk Block",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Double-Duty Risk (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Cleared for Filing",
             "type": "main",
             "index": 0
           }

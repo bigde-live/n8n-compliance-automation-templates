@@ -1,129 +1,455 @@
 {
-  "name": "Peppol BIS 3.0, UAE PINT-AE & Poland KSeF Preflight",
+  "name": "Peppol BIS 3.0, UAE PINT-AE & Poland KSeF e-Invoice Preflight",
   "nodes": [
     {
       "parameters": {
-        "content": "## Overview & What This Solves\nRuns automated pre-flight validation on e-invoices for Peppol BIS 3.0, UAE PINT-AE, and Poland KSeF before ERP transmission.",
-        "height": 220,
-        "width": 380,
-        "color": 4
+        "content": "### How it works\nThis workflow validates and converts **Stripe/ERP invoice JSON** or existing **UBL/KSeF XML** documents into compliant **Peppol BIS 3.0**, **UAE PINT-AE**, **Germany XRechnung**, and **Poland KSeF FA(3)** formats before transmission.\n\n1. **Input Validation & Normalization:** Accepts `POST /webhook/einvoice-preflight` (or a manual test with the preloaded UAE PINT-AE sample invoice), verifies `operation` and non-empty `invoices` or `xmlDocuments`, and returns HTTP `400` on invalid requests.\n2. **XML Conversion & Compliance Audit:** Calls the Apify **Peppol, PINT-AE & KSeF Validator** Actor with Bearer auth. Upstream errors return HTTP `502` and notify Slack.\n3. **Readiness Gate & Routing:** Evaluates `valid`, `readinessScore` against `min_readiness_score`, and `blockingCount`, routing synchronously to `READY` (HTTP `200` with XML), `WARNING_READY` (HTTP `200` + Slack warning), or `BLOCKED` (HTTP `422` + Slack alert).\n\n### Setup\n1. Connect an **HTTP Bearer Auth** credential (your Apify API token) to **Convert & Audit e-Invoice (Apify)**.\n2. Connect your **Slack** credential to the three Slack nodes.\n3. Update `slack_channel` and `min_readiness_score` in **Preflight Policy & Sample Invoice**.\n4. Click **Execute Workflow** to test the sample UAE PINT-AE conversion before activating the webhook.\n\n### Customization\n- Set `default_standard` to `UAE_PINT_AE`, `EU_PEPPOL_BIS3`, `DE_XRECHNUNG`, or `PL_KSEF_FA3` (or keep `AUTO`).\n- Send `{ \"operation\": \"audit_xml\", \"xmlDocuments\": [\"<Invoice>...</Invoice>\"] }` to audit existing XML.",
+        "height": 680,
+        "width": 480,
+        "color": 1
       },
-      "id": "sticky-overview",
-      "name": "Overview & What This Solves",
+      "id": "pep-sticky-0001-0001-4000-8000-000000000001",
+      "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        240,
-        -60
+        -360,
+        120
       ]
     },
     {
       "parameters": {
-        "content": "## Setup Steps — 2 Minutes\n1. Configure your ERP/webhook input and notification channel.\n2. Test with a sample UBL XML payload.\n3. Enable production execution.",
-        "height": 220,
-        "width": 380,
-        "color": 6
+        "content": "## Section 1: Triggers & Input Validation\nReceives Stripe/ERP invoice webhooks or manual test payloads and validates operation and payload structure.",
+        "height": 540,
+        "width": 980,
+        "color": 7
       },
-      "id": "sticky-setup",
-      "name": "Setup Steps — 2 Minutes",
+      "id": "pep-sticky-0001-0001-4000-8000-000000000002",
+      "name": "Section 1: Triggers & Input Validation",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        660,
-        -60
+        160,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 2: e-Invoice Conversion & Audit\nCalls the Peppol/PINT-AE/KSeF Actor with Bearer auth and handles API errors with HTTP 502 + Slack.",
+        "height": 540,
+        "width": 480,
+        "color": 7
+      },
+      "id": "pep-sticky-0001-0001-4000-8000-000000000003",
+      "name": "Section 2: e-Invoice Conversion & Audit",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 3: Readiness Gate Evaluation\nAggregates blocking counts and readiness scores into READY, WARNING_READY, or BLOCKED decisions.",
+        "height": 420,
+        "width": 480,
+        "color": 7
+      },
+      "id": "pep-sticky-0001-0001-4000-8000-000000000004",
+      "name": "Section 3: Readiness Gate Evaluation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 4: Synchronous XML Responses & Alerts\nReturns 200 Compliant XML, 200 Ready with Warnings, or 422 Blocking Errors and alerts Finance on Slack.",
+        "height": 680,
+        "width": 700,
+        "color": 7
+      },
+      "id": "pep-sticky-0001-0001-4000-8000-000000000005",
+      "name": "Section 4: Synchronous XML Responses & Alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        80
       ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "einvoice-preflight",
-        "responseMode": "lastNode",
+        "responseMode": "responseNode",
         "options": {}
       },
-      "id": "webhook-invoice",
+      "id": "pep-node-0001-0001-4000-8000-000000000001",
       "name": "Stripe / ERP Invoice Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        240,
-        300
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "pep-node-0001-0001-4000-8000-000000000002",
+      "name": "Manual Sample Invoice Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pep-cfg-slack",
+              "name": "slack_channel",
+              "value": "#finance-einvoice",
+              "type": "string"
+            },
+            {
+              "id": "pep-cfg-score",
+              "name": "min_readiness_score",
+              "value": 90,
+              "type": "number"
+            },
+            {
+              "id": "pep-cfg-std",
+              "name": "default_standard",
+              "value": "AUTO",
+              "type": "string"
+            },
+            {
+              "id": "pep-cfg-sample",
+              "name": "sample_invoice",
+              "value": "={{ { \"invoiceNumber\": \"INV-AE-2027-001\", \"issueDate\": \"2027-01-15\", \"currency\": \"AED\", \"standard\": \"UAE_PINT_AE\", \"seller\": { \"name\": \"Gulf Cloud Solutions LLC\", \"trn\": \"100234567890123\", \"countryCode\": \"AE\", \"emirateCode\": \"AE-DU\", \"city\": \"Dubai\", \"postalCode\": \"00000\", \"street\": \"Sheikh Zayed Road 10\" }, \"buyer\": { \"name\": \"Abu Dhabi Retail PJSC\", \"trn\": \"100987654321098\", \"countryCode\": \"AE\", \"emirateCode\": \"AE-AZ\", \"city\": \"Abu Dhabi\", \"postalCode\": \"00000\", \"street\": \"Corniche Road 44\" }, \"lines\": [{ \"id\": \"1\", \"name\": \"Enterprise SaaS License\", \"quantity\": 1, \"unitPrice\": 1000, \"vatRate\": 5 }] } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000003",
+      "name": "Preflight Policy & Sample Invoice",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const policy = $input.first()?.json || {};\nlet webhookBody = null;\ntry {\n  webhookBody = $('Stripe / ERP Invoice Webhook').first()?.json?.body ?? $('Stripe / ERP Invoice Webhook').first()?.json ?? null;\n} catch {\n  webhookBody = null;\n}\n\nconst hasWebhook = webhookBody && typeof webhookBody === 'object' && Object.keys(webhookBody).length > 0;\nconst raw = hasWebhook ? webhookBody : { operation: 'convert_json_to_xml', standard: policy.default_standard || 'AUTO', invoices: [policy.sample_invoice] };\n\nconst allowedOps = ['convert_json_to_xml', 'audit_xml', 'full_readiness_suite', 'validate_master_data', 'lookup_peppol'];\nconst operation = String(raw.operation || 'convert_json_to_xml').trim();\nconst standard = String(raw.standard || policy.default_standard || 'AUTO').trim();\nconst invoices = Array.isArray(raw.invoices) ? raw.invoices : [];\nconst xmlDocuments = Array.isArray(raw.xmlDocuments) ? raw.xmlDocuments : [];\nconst masterDataRecords = Array.isArray(raw.masterDataRecords) ? raw.masterDataRecords : [];\n\nconst errors = [];\nif (!allowedOps.includes(operation)) {\n  errors.push(`Unsupported operation '${operation}'.`);\n}\nif (operation === 'convert_json_to_xml' && invoices.length === 0) {\n  errors.push('invoices array is required for convert_json_to_xml.');\n}\nif (operation === 'audit_xml' && xmlDocuments.length === 0) {\n  errors.push('xmlDocuments array is required for audit_xml.');\n}\n\nif (errors.length > 0) {\n  return [{\n    json: {\n      is_valid: false,\n      validation_errors: errors,\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    is_valid: true,\n    validation_errors: [],\n    apifyInput: {\n      operation,\n      standard,\n      invoices,\n      xmlDocuments,\n      masterDataRecords,\n    },\n  },\n}];"
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000004",
+      "name": "Validate & Normalize Invoice Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "pep-cond-valid",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000005",
+      "name": "Invoice Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ready\": false, \"status\": \"INVALID_REQUEST\", \"errors\": $json.validation_errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000006",
+      "name": "Respond 400 Invalid Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        560
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/yoggu~einvoice-peppol-pintae-ksef-validator/run-sync-get-dataset-items",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "token",
-              "value": "={{$env.APIFY_TOKEN}}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"operation\": \"{{ $json.body.operation || 'convert_json_to_xml' }}\",\n  \"standard\": \"{{ $json.body.standard || 'AUTO' }}\",\n  \"invoices\": {{ JSON.stringify($json.body.invoices || []) }},\n  \"xmlDocuments\": {{ JSON.stringify($json.body.xmlDocuments || []) }}\n}",
+        "jsonBody": "={{ JSON.stringify($json.apifyInput) }}",
         "options": {
           "timeout": 120000
         }
       },
-      "id": "apify-einvoice",
-      "name": "Convert & Audit e-Invoice XML (Apify)",
+      "id": "pep-node-0001-0001-4000-8000-000000000007",
+      "name": "Convert & Audit e-Invoice (Apify)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        520,
-        300
-      ]
+        1260,
+        320
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "conditions": {
-          "boolean": [
-            {
-              "value1": "={{ $json.valid === true }}",
-              "value2": true
-            }
-          ]
+        "respondWith": "json",
+        "responseBody": "={{ { \"ready\": false, \"status\": \"VALIDATOR_ERROR\", \"error\": $json.error?.message || $json.message || \"Upstream e-invoice validator failed\" } }}",
+        "options": {
+          "responseCode": 502
         }
       },
-      "id": "check-valid",
-      "name": "XML Valid?",
-      "type": "n8n-nodes-base.if",
+      "id": "pep-node-0001-0001-4000-8000-000000000008",
+      "name": "Respond 502 Validator Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Preflight Policy & Sample Invoice').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ `🚨 *e-Invoice Validator Failure*: ${$json.error?.message || $json.message || 'Apify e-Invoice Actor failed'}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000009",
+      "name": "Alert Validator Failure (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const policy = $('Preflight Policy & Sample Invoice').first().json || {};\nconst minScore = Number.isFinite(Number(policy.min_readiness_score)) ? Number(policy.min_readiness_score) : 90;\n\nreturn $input.all().map(({ json }) => {\n  const kind = String(json.kind || 'XML_GENERATED');\n  const referenceId = String(json.referenceId || 'UNKNOWN');\n  const standard = String(json.standard || 'AUTO');\n  const valid = Boolean(json.valid);\n  const readinessScore = Number.isFinite(Number(json.readinessScore)) ? Number(json.readinessScore) : 0;\n  const blockingCount = Number.isFinite(Number(json.blockingCount)) ? Number(json.blockingCount) : 0;\n  const summary = String(json.summary || '');\n  const xml = typeof json.xml === 'string' ? json.xml : null;\n  const issues = Array.isArray(json.issues) ? json.issues : [];\n\n  let gateStatus = 'BLOCKED';\n  if (valid && blockingCount === 0 && readinessScore >= minScore) {\n    gateStatus = 'READY';\n  } else if (valid && blockingCount === 0) {\n    gateStatus = 'WARNING_READY';\n  }\n\n  const slackMessage = [\n    `${gateStatus === 'WARNING_READY' ? '⚠️' : '🛑'} *e-Invoice Preflight ${gateStatus}* — *${referenceId}* (${standard})`,\n    `• *Readiness:* ${readinessScore}/100 (min ${minScore}) | *Blocking:* ${blockingCount}`,\n    `• *Summary:* ${summary || 'Validation completed'}`,\n  ].join('\\n');\n\n  return {\n    json: {\n      gate_status: gateStatus,\n      ready: gateStatus !== 'BLOCKED',\n      kind,\n      referenceId,\n      standard,\n      readinessScore,\n      blockingCount,\n      summary,\n      xml,\n      issues,\n      slack_message: slackMessage,\n    },\n  };\n});"
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000010",
+      "name": "Evaluate Readiness & Aggregate Batch",
+      "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        780,
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "pep-rule-ready",
+                    "leftValue": "={{ $json.gate_status }}",
+                    "rightValue": "READY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "READY"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "pep-rule-warn",
+                    "leftValue": "={{ $json.gate_status }}",
+                    "rightValue": "WARNING_READY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WARNING_READY"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000011",
+      "name": "Route Preflight Gate",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
         300
       ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { \"ready\": true, \"standard\": $json.standard, \"referenceId\": $json.referenceId, \"xml\": $json.xml } }}"
+        "responseBody": "={{ { \"ready\": true, \"gate_status\": $json.gate_status, \"standard\": $json.standard, \"referenceId\": $json.referenceId, \"readinessScore\": $json.readinessScore, \"xml\": $json.xml } }}",
+        "options": {
+          "responseCode": 200
+        }
       },
-      "id": "return-xml",
-      "name": "Return Compliant XML",
+      "id": "pep-node-0001-0001-4000-8000-000000000012",
+      "name": "Respond 200 Compliant XML",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1040,
-        200
+        2320,
+        160
       ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { \"ready\": false, \"blockingCount\": $json.blockingCount, \"summary\": $json.summary } }}"
+        "responseBody": "={{ { \"ready\": true, \"gate_status\": $json.gate_status, \"standard\": $json.standard, \"referenceId\": $json.referenceId, \"readinessScore\": $json.readinessScore, \"summary\": $json.summary, \"xml\": $json.xml } }}",
+        "options": {
+          "responseCode": 200
+        }
       },
-      "id": "return-errors",
-      "name": "Return Blocking Errors",
+      "id": "pep-node-0001-0001-4000-8000-000000000013",
+      "name": "Respond 200 Ready with Warnings",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1040,
-        400
+        2320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Preflight Policy & Sample Invoice').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000014",
+      "name": "Notify Finance Warnings (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2580,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ready\": false, \"gate_status\": $json.gate_status, \"standard\": $json.standard, \"referenceId\": $json.referenceId, \"blockingCount\": $json.blockingCount, \"summary\": $json.summary, \"issues\": $json.issues } }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000015",
+      "name": "Respond 422 Blocking Errors",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Preflight Policy & Sample Invoice').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "pep-node-0001-0001-4000-8000-000000000016",
+      "name": "Alert Blocked e-Invoice (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2580,
+        480
       ]
     }
   ],
@@ -132,36 +458,127 @@
       "main": [
         [
           {
-            "node": "Convert & Audit e-Invoice XML (Apify)",
+            "node": "Preflight Policy & Sample Invoice",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Convert & Audit e-Invoice XML (Apify)": {
+    "Manual Sample Invoice Test": {
       "main": [
         [
           {
-            "node": "XML Valid?",
+            "node": "Preflight Policy & Sample Invoice",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "XML Valid?": {
+    "Preflight Policy & Sample Invoice": {
       "main": [
         [
           {
-            "node": "Return Compliant XML",
+            "node": "Validate & Normalize Invoice Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Normalize Invoice Input": {
+      "main": [
+        [
+          {
+            "node": "Invoice Input Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice Input Valid?": {
+      "main": [
+        [
+          {
+            "node": "Convert & Audit e-Invoice (Apify)",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Return Blocking Errors",
+            "node": "Respond 400 Invalid Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert & Audit e-Invoice (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Readiness & Aggregate Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 502 Validator Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Validator Failure (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Readiness & Aggregate Batch": {
+      "main": [
+        [
+          {
+            "node": "Route Preflight Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Preflight Gate": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Compliant XML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Ready with Warnings",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Finance Warnings (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 422 Blocking Errors",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Blocked e-Invoice (Slack)",
             "type": "main",
             "index": 0
           }

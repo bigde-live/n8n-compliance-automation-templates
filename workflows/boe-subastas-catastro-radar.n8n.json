@@ -1,83 +1,615 @@
 {
-  "name": "Spain BOE Auctions & Catastro Distressed Radar",
+  "name": "Spain BOE Auctions & Catastro Distressed Real Estate Radar",
   "nodes": [
     {
       "parameters": {
+        "content": "### How it works\nThis workflow screens Spanish judicial and administrative real-estate auctions across **BOE**, **Seguridad Social**, **Aliseda**, and **Escrapalia** every 6 hours (or on manual test) using the Apify **Spain BOE Auctions & Cadastre Enricher** Actor.\n\n1. **Config & Payload Builder:** Loads your province, minimum discount threshold, maximum LEC 70% bid cap, and alert channels.\n2. **Apify Enrichment + Error Guard:** Queries `spain_distressed_radar` with Catastro enrichment (`cadastreRef`, `surfaceM2`, `bid50PctEur`, `bid70PctEur`). API failures trigger a Slack error alert instead of failing silently.\n3. **Deal Scoring & Deduplication:** Computes EUR/m², classifies lots into `HOT_DEAL` (`discountPct >= hot_deal_discount_pct` within budget), `QUALIFIED`, or `SKIP`, and deduplicates `seenLots` in workflow static data.\n4. **Tiered Alerts & Summary:** Routes `HOT_DEAL` to **Slack** and **Telegram**, `QUALIFIED` to **Slack**, and posts an optional batch summary.\n\n### Setup\n1. Connect an **HTTP Bearer Auth** credential (your Apify API token) to **Run BOE & Catastro Radar (Apify)**.\n2. Connect your **Slack** credential to the Slack nodes and **Telegram** credential to **Send Hot Deal Alert (Telegram)**.\n3. Open **Radar Search Configuration** to set `province`, `slack_channel`, and `telegram_chat_id`.\n4. Click **Execute Workflow** to test before activating the 6-hour schedule.\n\n### Customization\n- Adjust `hot_deal_discount_pct` (default `45`) and `max_bid70_eur` (default `250000`) to match your acquisition mandate.\n- Toggle `send_batch_summary` or `deduplicate_lots` in **Radar Search Configuration**.",
+        "height": 680,
+        "width": 480,
+        "color": 1
+      },
+      "id": "boe-sticky-0001-0001-4000-8000-000000000001",
+      "name": "Overview & Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 1: Triggers & Radar Config\nRuns every 6 hours or manually, loads search mandate, and builds the Apify input payload.",
+        "height": 480,
+        "width": 880,
+        "color": 7
+      },
+      "id": "boe-sticky-0001-0001-4000-8000-000000000002",
+      "name": "Section 1: Triggers & Radar Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 2: Apify Enrichment & Error Guard\nCalls the BOE + Catastro Actor with Bearer auth and routes API failures to Slack.",
+        "height": 480,
+        "width": 420,
+        "color": 7
+      },
+      "id": "boe-sticky-0001-0001-4000-8000-000000000003",
+      "name": "Section 2: Apify Enrichment & Error Guard",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 3: Deal Scoring & Deduplication\nComputes EUR/m², applies discount/budget tiers, and deduplicates seen lots.",
+        "height": 480,
+        "width": 520,
+        "color": 7
+      },
+      "id": "boe-sticky-0001-0001-4000-8000-000000000004",
+      "name": "Section 3: Deal Scoring & Deduplication",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 4: Tiered Alerts & Batch Summary\nRoutes HOT_DEAL to Slack + Telegram, QUALIFIED to Slack, and posts an optional summary.",
+        "height": 680,
+        "width": 840,
+        "color": 7
+      },
+      "id": "boe-sticky-0001-0001-4000-8000-000000000005",
+      "name": "Section 4: Tiered Alerts & Batch Summary",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2100,
+        100
+      ]
+    },
+    {
+      "parameters": {
         "rule": {
-          "interval": [{ "field": "hours", "hoursInterval": 6 }]
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
         }
       },
-      "id": "trigger-schedule",
+      "id": "boe-node-0001-0001-4000-8000-000000000001",
       "name": "Every 6 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [240, 300]
+      "position": [
+        200,
+        280
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "boe-node-0001-0001-4000-8000-000000000002",
+      "name": "Manual Test Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "boe-cfg-sources",
+              "name": "sources",
+              "value": "={{ [\"boe\", \"seg_social\", \"aliseda\", \"escrapalia\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "boe-cfg-province",
+              "name": "province",
+              "value": "Madrid",
+              "type": "string"
+            },
+            {
+              "id": "boe-cfg-min-disc",
+              "name": "min_discount_pct",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "boe-cfg-hot-disc",
+              "name": "hot_deal_discount_pct",
+              "value": 45,
+              "type": "number"
+            },
+            {
+              "id": "boe-cfg-max-bid70",
+              "name": "max_bid70_eur",
+              "value": 250000,
+              "type": "number"
+            },
+            {
+              "id": "boe-cfg-slack",
+              "name": "slack_channel",
+              "value": "#real-estate-deals",
+              "type": "string"
+            },
+            {
+              "id": "boe-cfg-tg",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "boe-cfg-summary",
+              "name": "send_batch_summary",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "boe-cfg-dedup",
+              "name": "deduplicate_lots",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000003",
+      "name": "Radar Search Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $input.first()?.json || {};\nconst sources = Array.isArray(cfg.sources) && cfg.sources.length > 0\n  ? cfg.sources\n  : ['boe', 'seg_social', 'aliseda', 'escrapalia'];\nconst province = String(cfg.province || 'Madrid').trim();\nconst minDiscount = Number.isFinite(Number(cfg.min_discount_pct)) ? Number(cfg.min_discount_pct) : 30;\n\nreturn [{\n  json: {\n    apifyInput: {\n      mode: 'spain_distressed_radar',\n      sources,\n      province,\n      assetType: 'all',\n      possessionStatus: 'all',\n      minDiscountPct: minDiscount,\n      enrichCadastre: true,\n      limit: 24,\n    },\n  },\n}];"
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000004",
+      "name": "Build Apify Radar Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        360
+      ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/yoggu~spain-boe-auctions-cadastre-enricher/run-sync-get-dataset-items",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "token", "value": "={{$env.APIFY_TOKEN}}" }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\n  \"sources\": [\"boe\", \"seg_social\", \"aliseda\", \"escrapalia\"],\n  \"province\": \"Madrid\",\n  \"assetType\": \"all\",\n  \"minDiscountPct\": 30,\n  \"enrichCadastre\": true,\n  \"limit\": 24\n}",
-        "options": { "timeout": 120000 }
+        "jsonBody": "={{ JSON.stringify($json.apifyInput) }}",
+        "options": {
+          "timeout": 120000
+        }
       },
-      "id": "apify-boe-radar",
-      "name": "Run BOE + Catastro Radar (Apify)",
+      "id": "boe-node-0001-0001-4000-8000-000000000005",
+      "name": "Run BOE & Catastro Radar (Apify)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [480, 300]
+      "position": [
+        1180,
+        360
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Radar Search Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ `🚨 *BOE Radar API Error* (${$('Radar Search Configuration').first().json.province}): ${$json.error?.message || $json.message || 'Apify Actor call failed'}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000006",
+      "name": "Notify Radar API Failure (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Radar Search Configuration').first().json || {};\nconst hotDiscount = Number.isFinite(Number(cfg.hot_deal_discount_pct)) ? Number(cfg.hot_deal_discount_pct) : 45;\nconst minDiscount = Number.isFinite(Number(cfg.min_discount_pct)) ? Number(cfg.min_discount_pct) : 30;\nconst maxBid70 = Number.isFinite(Number(cfg.max_bid70_eur)) ? Number(cfg.max_bid70_eur) : 250000;\nconst dedupEnabled = cfg.deduplicate_lots !== false;\n\nconst staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.seenLots)) {\n  staticData.seenLots = [];\n}\nconst seenSet = new Set(staticData.seenLots);\n\nconst out = [];\nfor (const { json } of $input.all()) {\n  const lotId = String(json.lotId || '').trim();\n  if (!lotId) continue;\n\n  const discountPct = Number(json.discountPct || 0);\n  const bid50 = typeof json.bid50PctEur === 'number' ? json.bid50PctEur : null;\n  const bid70 = typeof json.bid70PctEur === 'number' ? json.bid70PctEur : null;\n  const surfaceM2 = typeof json.surfaceM2 === 'number' && json.surfaceM2 > 0 ? json.surfaceM2 : null;\n  const eurPerM2 = surfaceM2 && bid70 ? Math.round(bid70 / surfaceM2) : null;\n\n  let dealTier = 'SKIP';\n  if (discountPct >= hotDiscount && (bid70 === null || bid70 <= maxBid70)) {\n    dealTier = 'HOT_DEAL';\n  } else if (discountPct >= minDiscount) {\n    dealTier = 'QUALIFIED';\n  }\n\n  const isDuplicate = dedupEnabled && seenSet.has(lotId);\n  const shouldAlert = dealTier !== 'SKIP' && !isDuplicate;\n\n  if (dealTier !== 'SKIP' && !seenSet.has(lotId)) {\n    seenSet.add(lotId);\n    staticData.seenLots.push(lotId);\n    if (staticData.seenLots.length > 500) {\n      staticData.seenLots = staticData.seenLots.slice(-500);\n    }\n  }\n\n  const title = String(json.lotTitle || json.address || lotId);\n  const sourceLabel = String(json.sourceLabel || json.source || 'BOE');\n  const province = String(json.province || cfg.province || 'N/A');\n  const municipality = String(json.municipality || 'N/A');\n  const cadastreRef = String(json.cadastreRef || 'N/A');\n  const officialUrl = String(json.officialUrl || 'https://subastas.boe.es');\n  const bid50Label = bid50 !== null ? `${bid50.toLocaleString('en-US')} EUR` : 'N/A';\n  const bid70Label = bid70 !== null ? `${bid70.toLocaleString('en-US')} EUR` : 'N/A';\n  const surfaceLabel = surfaceM2 !== null ? `${surfaceM2} m2` : 'N/A';\n  const eurM2Label = eurPerM2 !== null ? `${eurPerM2} EUR/m2` : 'N/A';\n  const icon = dealTier === 'HOT_DEAL' ? '🔥' : (dealTier === 'QUALIFIED' ? '🏠' : 'ℹ️');\n\n  const slackMessage = [\n    `${icon} *${dealTier}* [${sourceLabel}] *${title}*`,\n    `• *Location:* ${municipality} (${province}) | *Discount:* ${discountPct}%`,\n    `• *Catastro:* \\`${cadastreRef}\\` (${surfaceLabel}, ${eurM2Label})`,\n    `• *LEC Bids 50% / 70%:* ${bid50Label} / ${bid70Label}`,\n    `• *Official Link:* ${officialUrl}`,\n  ].join('\\n');\n\n  const telegramMessage = [\n    `${icon} *${dealTier}* — ${sourceLabel}`,\n    `*Lot:* ${title}`,\n    `*Location:* ${municipality} (${province}) | *Discount:* ${discountPct}%`,\n    `*Catastro:* \\`${cadastreRef}\\` (${surfaceLabel}, ${eurM2Label})`,\n    `*LEC 50%/70%:* ${bid50Label} / ${bid70Label}`,\n    `*Link:* ${officialUrl}`,\n  ].join('\\n');\n\n  out.push({\n    json: {\n      lotId,\n      lotTitle: title,\n      source: json.source || null,\n      province,\n      municipality,\n      discountPct,\n      bid50PctEur: bid50,\n      bid70PctEur: bid70,\n      surfaceM2,\n      eur_per_m2: eurPerM2,\n      cadastreRef,\n      officialUrl,\n      deal_tier: dealTier,\n      is_duplicate: isDuplicate,\n      should_alert: shouldAlert,\n      slack_message: slackMessage,\n      telegram_message: telegramMessage,\n    },\n  });\n}\n\nreturn out;"
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000007",
+      "name": "Score Deals, LEC Ratios & Deduplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1620,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "boe-rule-hot-tier",
+                    "leftValue": "={{ $json.deal_tier }}",
+                    "rightValue": "HOT_DEAL",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "boe-rule-hot-alert",
+                    "leftValue": "={{ $json.should_alert }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "HOT_DEAL"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "boe-rule-qual-tier",
+                    "leftValue": "={{ $json.deal_tier }}",
+                    "rightValue": "QUALIFIED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "boe-rule-qual-alert",
+                    "leftValue": "={{ $json.should_alert }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "QUALIFIED"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000008",
+      "name": "Route by Deal Tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1880,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Radar Search Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000009",
+      "name": "Send Hot Deal Alert (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Radar Search Configuration').first().json.telegram_chat_id }}",
+        "text": "={{ $json.telegram_message }}",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "disable_web_page_preview": true,
+          "appendAttribution": false
+        }
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000010",
+      "name": "Send Hot Deal Alert (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Radar Search Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000011",
+      "name": "Send Qualified Deal (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Radar Search Configuration').first().json || {};\nconst items = $input.all().map((i) => i.json);\n\nlet hotDeals = 0;\nlet qualifiedDeals = 0;\nlet skippedDeals = 0;\nlet duplicates = 0;\n\nfor (const item of items) {\n  if (item.deal_tier === 'HOT_DEAL') hotDeals += 1;\n  else if (item.deal_tier === 'QUALIFIED') qualifiedDeals += 1;\n  else skippedDeals += 1;\n  if (item.is_duplicate) duplicates += 1;\n}\n\nconst summaryText = [\n  `📊 *Spain BOE & Catastro Radar Summary* (${cfg.province || 'All Provinces'})`,\n  `• *Lots Evaluated:* ${items.length} | 🔥 Hot: ${hotDeals} | 🏠 Qualified: ${qualifiedDeals} | ⏭️ Skipped: ${skippedDeals} | 🔕 Duplicates suppressed: ${duplicates}`,\n].join('\\n');\n\nreturn [{\n  json: {\n    total_lots: items.length,\n    hot_deals: hotDeals,\n    qualified_deals: qualifiedDeals,\n    skipped_deals: skippedDeals,\n    duplicates,\n    send_batch_summary: Boolean(cfg.send_batch_summary) && items.length > 0,\n    summary_text: summaryText,\n  },\n}];"
+      },
+      "id": "boe-node-0001-0001-4000-8000-000000000012",
+      "name": "Build Distressed Radar Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        660
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "number": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.discountPct || 0 }}",
-              "operation": "largerEqual",
-              "value2": 35
+              "id": "boe-cond-summary",
+              "leftValue": "={{ $json.send_batch_summary }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "id": "filter-high-discount",
-      "name": "Filter Discount >= 35%",
+      "id": "boe-node-0001-0001-4000-8000-000000000013",
+      "name": "Batch Summary Enabled?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [720, 300]
+      "typeVersion": 2.2,
+      "position": [
+        2460,
+        660
+      ]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{$env.SLACK_WEBHOOK_URL}}",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"text\": \"🏠 *Oportunidad Subasta BOE/Distressed* ({{ $json.source }}): {{ $json.title || $json.address }} | Descuento: {{ $json.discountPct }}% | Catastro: {{ $json.cadastreRef || 'N/A' }} ({{ $json.surfaceM2 || '?' }} m²) | Pujas LEC 50%/70%: {{ $json.bid50Eur || '?' }}€ / {{ $json.bid70Eur || '?' }}€ | {{ $json.url }}\"\n}"
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Radar Search Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.summary_text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
       },
-      "id": "notify-slack",
-      "name": "Send Deal Alert (Slack)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [980, 220]
+      "id": "boe-node-0001-0001-4000-8000-000000000014",
+      "name": "Post Radar Run Summary (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        660
+      ]
     }
   ],
   "connections": {
     "Every 6 Hours": {
-      "main": [[{ "node": "Run BOE + Catastro Radar (Apify)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Radar Search Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Run BOE + Catastro Radar (Apify)": {
-      "main": [[{ "node": "Filter Discount >= 35%", "type": "main", "index": 0 }]]
+    "Manual Test Run": {
+      "main": [
+        [
+          {
+            "node": "Radar Search Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Filter Discount >= 35%": {
-      "main": [[{ "node": "Send Deal Alert (Slack)", "type": "main", "index": 0 }], []]
+    "Radar Search Configuration": {
+      "main": [
+        [
+          {
+            "node": "Build Apify Radar Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Apify Radar Payload": {
+      "main": [
+        [
+          {
+            "node": "Run BOE & Catastro Radar (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run BOE & Catastro Radar (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Score Deals, LEC Ratios & Deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Radar API Failure (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Deals, LEC Ratios & Deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Route by Deal Tier",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Distressed Radar Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Deal Tier": {
+      "main": [
+        [
+          {
+            "node": "Send Hot Deal Alert (Slack)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Hot Deal Alert (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Qualified Deal (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Distressed Radar Summary": {
+      "main": [
+        [
+          {
+            "node": "Batch Summary Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Summary Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Post Radar Run Summary (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
     }
   },
-  "settings": { "executionOrder": "v1" },
-  "meta": { "templateCredsSetupCompleted": false }
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
 }

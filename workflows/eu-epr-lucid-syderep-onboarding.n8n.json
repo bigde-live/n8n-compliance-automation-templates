@@ -1,94 +1,589 @@
 {
-  "name": "EU EPR LUCID + SYDEREP Merchant Onboarding",
+  "name": "EU EPR Compliance Gate: Live LUCID (DE) & SYDEREP (FR) Seller Onboarding",
   "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow automates **EU Extended Producer Responsibility (EPR)** compliance checks during marketplace seller onboarding across **Germany (LUCID)**, **France (SYDEREP)**, **Spain (MITERD RPP)**, **Italy (CONAI)**, and **Netherlands (VERPACT)**.\n\n1. **Input Validation & Normalization:** Accepts `POST /webhook/epr-merchant-onboarding` (or a manual test with the preloaded DE LUCID sample seller), validates `targetCountry` (`DE|FR|ES|IT|NL`) and required registration fields, and returns HTTP `400` on invalid requests.\n2. **Live Registry Verification:** Calls the Apify **EU Packaging EPR Verifier** Actor with Bearer auth (`enableLiveLookup: true`, `fetchLucidBrands: true`). API outages return HTTP `502` and alert Slack.\n3. **PPWR Decision Engine:** Evaluates `verdict` (`VERIFIED_ACTIVE`, `FORMAT_VALID_UNVERIFIED_LIVE`, etc.), `authorisedRepresentativeRequired`, and `ppwrObligations`, routing to `APPROVE` (HTTP `200`), `MANUAL_REVIEW` (HTTP `202` + Slack), or `HOLD` (HTTP `422` + Slack).\n\n### Setup\n1. Connect an **HTTP Bearer Auth** credential (your Apify API token) to **Verify EU EPR Registries (Apify)**.\n2. Connect your **Slack** credential to the three Slack nodes.\n3. Update `slack_channel` in **Onboarding Policy & Sample Seller**.\n4. Click **Execute Workflow** to test with the sample DE LUCID seller before activating the webhook.\n\n### Customization\n- Set `allow_format_valid_unverified` to `true` to auto-approve countries without a public live registry API (`ES`/`IT`/`NL`) when format checks pass.",
+        "height": 680,
+        "width": 480,
+        "color": 1
+      },
+      "id": "epr-sticky-0001-0001-4000-8000-000000000001",
+      "name": "Overview & Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 1: Triggers & Input Validation\nReceives marketplace onboarding webhooks or manual test payloads and validates country and EPR fields.",
+        "height": 540,
+        "width": 980,
+        "color": 7
+      },
+      "id": "epr-sticky-0001-0001-4000-8000-000000000002",
+      "name": "Section 1: Triggers & Input Validation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 2: Live Registry Lookup\nCalls the EU EPR Verifier Actor with Bearer auth and handles API outages with HTTP 502 + Slack.",
+        "height": 540,
+        "width": 480,
+        "color": 7
+      },
+      "id": "epr-sticky-0001-0001-4000-8000-000000000003",
+      "name": "Section 2: Live Registry Lookup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 3: PPWR Decision Engine\nEvaluates registry verdict, risk level, and authorised representative rules.",
+        "height": 420,
+        "width": 480,
+        "color": 7
+      },
+      "id": "epr-sticky-0001-0001-4000-8000-000000000004",
+      "name": "Section 3: PPWR Decision Engine",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 4: Synchronous Responses & Alerts\nReturns 200 Approved, 202 Pending Review, or 422 Hold Seller and notifies Slack compliance channels.",
+        "height": 680,
+        "width": 700,
+        "color": 7
+      },
+      "id": "epr-sticky-0001-0001-4000-8000-000000000005",
+      "name": "Section 4: Synchronous Responses & Alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        80
+      ]
+    },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "epr-merchant-onboarding",
-        "responseMode": "lastNode",
+        "responseMode": "responseNode",
         "options": {}
       },
-      "id": "webhook-in",
+      "id": "epr-node-0001-0001-4000-8000-000000000001",
       "name": "Marketplace Seller Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "epr-node-0001-0001-4000-8000-000000000002",
+      "name": "Manual Sample Seller Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "epr-cfg-slack",
+              "name": "slack_channel",
+              "value": "#seller-compliance",
+              "type": "string"
+            },
+            {
+              "id": "epr-cfg-allow-unver",
+              "name": "allow_format_valid_unverified",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "epr-cfg-sample",
+              "name": "sample_seller",
+              "value": "={{ { \"sellerId\": \"DE-LUCID-001\", \"targetCountry\": \"DE\", \"producerCountry\": \"DE\", \"companyName\": \"Robert Bosch GmbH\", \"eprNumber\": \"DE5484323401497\", \"vatNumber\": \"DE811128135\", \"annualPackagingKg\": 12000 } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000003",
+      "name": "Onboarding Policy & Sample Seller",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const policy = $input.first()?.json || {};\nlet webhookBody = null;\ntry {\n  webhookBody = $('Marketplace Seller Webhook').first()?.json?.body ?? $('Marketplace Seller Webhook').first()?.json ?? null;\n} catch {\n  webhookBody = null;\n}\n\nconst raw = (webhookBody && typeof webhookBody === 'object' && Object.keys(webhookBody).length > 0)\n  ? webhookBody\n  : (policy.sample_seller || {});\n\nconst supportedCountries = ['DE', 'FR', 'ES', 'IT', 'NL'];\nconst targetCountry = String(raw.targetCountry || 'DE').trim().toUpperCase();\nconst producerCountry = String(raw.producerCountry || targetCountry).trim().toUpperCase();\nconst entityId = String(raw.entityId || raw.sellerId || 'SELLER-001').trim();\nconst companyName = String(raw.companyName || '').trim();\nconst eprNumber = String(raw.eprNumber || '').trim();\nconst vatNumber = String(raw.vatNumber || '').trim();\nconst annualPackagingKg = Number.isFinite(Number(raw.annualPackagingKg)) ? Number(raw.annualPackagingKg) : 1000;\n\nconst errors = [];\nif (!supportedCountries.includes(targetCountry)) {\n  errors.push(`Unsupported targetCountry '${targetCountry}'. Allowed: ${supportedCountries.join(', ')}`);\n}\nif (!eprNumber && !companyName) {\n  errors.push('At least eprNumber or companyName is required.');\n}\n\nif (errors.length > 0) {\n  return [{\n    json: {\n      is_valid: false,\n      validation_errors: errors,\n      entityId,\n    },\n  }];\n}\n\nreturn [{\n  json: {\n    is_valid: true,\n    validation_errors: [],\n    entityId,\n    apifyInput: {\n      entities: [{\n        entityId,\n        targetCountry,\n        producerCountry,\n        companyName: companyName || undefined,\n        eprNumber: eprNumber || undefined,\n        vatNumber: vatNumber || undefined,\n        annualPackagingKg,\n      }],\n      enableLiveLookup: true,\n      fetchLucidBrands: true,\n      liveLookupTimeoutMs: 5000,\n    },\n  },\n}];"
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000004",
+      "name": "Validate & Normalize Seller Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "epr-cond-valid",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000005",
+      "name": "Payload Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"approved\": false, \"status\": \"INVALID_PAYLOAD\", \"entityId\": $json.entityId, \"errors\": $json.validation_errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000006",
+      "name": "Respond 400 Invalid Payload",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        560
+      ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/yoggu~eu-epr-lucid-syderep-verifier/run-sync-get-dataset-items",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "token", "value": "={{$env.APIFY_TOKEN}}" }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"entities\": [\n    {\n      \"entityId\": \"{{ $json.body.sellerId || 'SELLER-001' }}\",\n      \"targetCountry\": \"{{ $json.body.targetCountry || 'DE' }}\",\n      \"producerCountry\": \"{{ $json.body.producerCountry || 'ES' }}\",\n      \"companyName\": \"{{ $json.body.companyName }}\",\n      \"eprNumber\": \"{{ $json.body.eprNumber }}\",\n      \"vatNumber\": \"{{ $json.body.vatNumber }}\",\n      \"annualPackagingKg\": {{ $json.body.annualPackagingKg || 1000 }}\n    }\n  ],\n  \"enableLiveLookup\": true,\n  \"fetchLucidBrands\": true\n}",
-        "options": { "timeout": 120000 }
-      },
-      "id": "apify-epr",
-      "name": "Verify LUCID & SYDEREP (Apify)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [500, 300]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "boolean": [
-            {
-              "value1": "={{ $json.compliant === true }}",
-              "value2": true
-            }
-          ]
+        "jsonBody": "={{ JSON.stringify($json.apifyInput) }}",
+        "options": {
+          "timeout": 120000
         }
       },
-      "id": "check-compliant",
-      "name": "Is EPR Compliant?",
-      "type": "n8n-nodes-base.if",
+      "id": "epr-node-0001-0001-4000-8000-000000000007",
+      "name": "Verify EU EPR Registries (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        320
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"approved\": false, \"status\": \"VERIFICATION_UNAVAILABLE\", \"error\": $json.error?.message || $json.message || \"Upstream EPR registry check failed\" } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000008",
+      "name": "Respond 502 Verification Unavailable",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Onboarding Policy & Sample Seller').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ `🚨 *EU EPR Verifier Outage*: ${$json.error?.message || $json.message || 'Apify EPR lookup failed'}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000009",
+      "name": "Alert EPR API Outage (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const policy = $('Onboarding Policy & Sample Seller').first().json || {};\nconst allowUnverified = Boolean(policy.allow_format_valid_unverified);\n\nreturn $input.all().map(({ json }) => {\n  const entityId = String(json.entityId || 'SELLER-001');\n  const targetCountry = String(json.targetCountry || 'DE');\n  const registry = String(json.registry || 'UNKNOWN');\n  const verdict = String(json.verdict || 'INVALID_FORMAT');\n  const liveVerified = Boolean(json.live_registry_verified);\n  const liveLookupStatus = String(json.liveLookupStatus || 'UNKNOWN');\n  const riskLevel = String(json.riskLevel || 'HIGH');\n  const authRepRequired = json.authorisedRepresentativeRequired ?? null;\n  const issues = Array.isArray(json.issues) ? json.issues : [];\n\n  let decision = 'HOLD';\n  if (verdict === 'VERIFIED_ACTIVE' && (riskLevel === 'LOW' || riskLevel === 'MEDIUM')) {\n    decision = 'APPROVE';\n  } else if (verdict === 'FORMAT_VALID_UNVERIFIED_LIVE') {\n    decision = allowUnverified ? 'APPROVE' : 'MANUAL_REVIEW';\n  } else if (verdict === 'VERIFIED_ACTIVE' && (riskLevel === 'HIGH' || riskLevel === 'CRITICAL')) {\n    decision = 'MANUAL_REVIEW';\n  }\n\n  const issueSummary = issues.map((i) => `[${i.severity || 'INFO'}] ${i.code || ''}: ${i.message || ''}`).join(' | ') || 'None';\n  const slackMessage = [\n    `${decision === 'MANUAL_REVIEW' ? '⚠️' : '🛑'} *EU EPR Onboarding ${decision}* — *${json.companyName || entityId}* (${targetCountry} / ${registry})`,\n    `• *EPR:* \\`${json.normalizedEprNumber || json.eprNumber || 'N/A'}\\` | *Verdict:* ${verdict} (${liveLookupStatus})`,\n    `• *Risk:* ${riskLevel} | *Auth Rep Required:* ${authRepRequired === null ? 'Unknown' : authRepRequired}`,\n    `• *Issues:* ${issueSummary}`,\n  ].join('\\n');\n\n  return {\n    json: {\n      decision,\n      approved: decision === 'APPROVE',\n      entityId,\n      targetCountry,\n      registry,\n      eprNumber: json.normalizedEprNumber || json.eprNumber || null,\n      companyName: json.companyName || null,\n      verdict,\n      live_registry_verified: liveVerified,\n      liveLookupStatus,\n      riskLevel,\n      authorisedRepresentativeRequired: authRepRequired,\n      ppwrObligations: json.ppwrObligations || null,\n      issues,\n      slack_message: slackMessage,\n    },\n  };\n});"
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000010",
+      "name": "Evaluate EPR Verdict & PPWR Rules",
+      "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [760, 300]
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "epr-rule-approve",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "APPROVE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "APPROVE"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "epr-rule-review",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "MANUAL_REVIEW",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "MANUAL_REVIEW"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000011",
+      "name": "Route Onboarding Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
+        300
+      ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { \"approved\": true, \"status\": $json.liveLookupStatus, \"registry\": $json.registryName } }}"
+        "responseBody": "={{ { \"approved\": true, \"decision\": $json.decision, \"entityId\": $json.entityId, \"registry\": $json.registry, \"verdict\": $json.verdict, \"live_registry_verified\": $json.live_registry_verified, \"authorisedRepresentativeRequired\": $json.authorisedRepresentativeRequired } }}",
+        "options": {
+          "responseCode": 200
+        }
       },
-      "id": "respond-ok",
-      "name": "Approve Seller Onboarding",
+      "id": "epr-node-0001-0001-4000-8000-000000000012",
+      "name": "Respond 200 Approved",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1020, 200]
+      "position": [
+        2320,
+        160
+      ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { \"approved\": false, \"status\": $json.liveLookupStatus, \"issues\": $json.issues } }}"
+        "responseBody": "={{ { \"approved\": false, \"decision\": $json.decision, \"entityId\": $json.entityId, \"registry\": $json.registry, \"verdict\": $json.verdict, \"liveLookupStatus\": $json.liveLookupStatus, \"issues\": $json.issues } }}",
+        "options": {
+          "responseCode": 202
+        }
       },
-      "id": "respond-hold",
-      "name": "Hold Seller for EPR Fix",
+      "id": "epr-node-0001-0001-4000-8000-000000000013",
+      "name": "Respond 202 Pending Review",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1020, 400]
+      "position": [
+        2320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Onboarding Policy & Sample Seller').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000014",
+      "name": "Notify Compliance Queue (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2580,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"approved\": false, \"decision\": $json.decision, \"entityId\": $json.entityId, \"registry\": $json.registry, \"verdict\": $json.verdict, \"riskLevel\": $json.riskLevel, \"issues\": $json.issues } }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000015",
+      "name": "Respond 422 Hold Seller",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Onboarding Policy & Sample Seller').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "epr-node-0001-0001-4000-8000-000000000016",
+      "name": "Alert Blocked Seller (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2580,
+        480
+      ]
     }
   ],
   "connections": {
     "Marketplace Seller Webhook": {
-      "main": [[{ "node": "Verify LUCID & SYDEREP (Apify)", "type": "main", "index": 0 }]]
-    },
-    "Verify LUCID & SYDEREP (Apify)": {
-      "main": [[{ "node": "Is EPR Compliant?", "type": "main", "index": 0 }]]
-    },
-    "Is EPR Compliant?": {
       "main": [
-        [{ "node": "Approve Seller Onboarding", "type": "main", "index": 0 }],
-        [{ "node": "Hold Seller for EPR Fix", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Onboarding Policy & Sample Seller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Sample Seller Test": {
+      "main": [
+        [
+          {
+            "node": "Onboarding Policy & Sample Seller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Onboarding Policy & Sample Seller": {
+      "main": [
+        [
+          {
+            "node": "Validate & Normalize Seller Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Normalize Seller Payload": {
+      "main": [
+        [
+          {
+            "node": "Payload Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payload Valid?": {
+      "main": [
+        [
+          {
+            "node": "Verify EU EPR Registries (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Invalid Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify EU EPR Registries (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Evaluate EPR Verdict & PPWR Rules",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 502 Verification Unavailable",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert EPR API Outage (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate EPR Verdict & PPWR Rules": {
+      "main": [
+        [
+          {
+            "node": "Route Onboarding Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Onboarding Decision": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 202 Pending Review",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Compliance Queue (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 422 Hold Seller",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Blocked Seller (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },
-  "settings": { "executionOrder": "v1" },
-  "meta": { "templateCredsSetupCompleted": false }
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
 }

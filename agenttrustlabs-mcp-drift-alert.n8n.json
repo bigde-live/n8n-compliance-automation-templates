@@ -1,36 +1,84 @@
 {
-  "name": "AgentTrustLabs Daily MCP Schema Drift & Trust Grade Alert",
+  "name": "AgentTrustLabs MCP Fleet Security, Schema Drift & Trust Grade Monitor",
   "nodes": [
     {
       "parameters": {
-        "content": "## Overview & What This Workflow Solves\nAI agents connected to third-party Model Context Protocol (MCP) servers face silent schema drift and tool-poisoning risks (MCP rug pulls), where a remote server changes tool descriptions or injects hidden prompt instructions after initial approval.\n\nThis workflow automatically audits your target MCP server every 24 hours against the free AgentTrustLabs Verification API (`agenttrustlabs.com/api/v1/verify/:slug`) and compares its live status with the global 667-server MCP security benchmark. If `drift_detected` becomes true or the server's Trust Grade drops to `C`, `D`, or `F`, the conditional branch triggers immediate security notifications to both your Slack channel and your Telegram Security Ops group with a direct link to the cryptographic audit report.",
-        "height": 300,
-        "width": 420,
-        "color": 4
+        "content": "### How it works\nThis workflow audits a fleet of Model Context Protocol (MCP) servers every 24 hours (or on manual run) against the free **AgentTrustLabs Verification Oracle** (`agenttrustlabs.com/api/v1/verify`) and the live ecosystem benchmark (`/api/v1/benchmark`).\n\n1. **Fleet Expansion & Validation:** Normalizes your configured MCP targets (`target`, `url`, `min_score`, optional `pinned_schema_hash`).\n2. **Oracle Audit + 404 Auto-Scan Fallback:** Queries `/api/v1/verify?target=...` for each server. If a target is not yet indexed (`404`) and has an `https://` URL, it automatically runs an on-demand passive scan via `POST /api/v1/scan`. API/network failures are captured as structured error findings instead of silently dropping.\n3. **Drift, Poisoning & Deduplication:** Flags schema drift (`drift_detected`), prompt-injection signals (`poisoning_signals > 0`), pinned hash mismatches, score drops, and RFC 3161 seal status. Workflow static data deduplicates repeated alerts until the state changes or recovers.\n4. **Severity Routing & Digest:** Sends `CRITICAL` alerts to **Slack** and **Telegram**, `WARNING` alerts to **Slack**, and an optional daily fleet digest to **Slack**.\n\n### Setup\n1. Connect your **Slack** credential to the three Slack nodes and your **Telegram** credential to **Send Critical Alert (Telegram)**.\n2. Open **MCP Fleet Configuration** and update `slack_channel`, `telegram_chat_id`, and the `targets` array (preloaded with 3 public MCP servers from the AgentTrustLabs index).\n3. Click **Execute Workflow** to test end-to-end before activating the 24-hour schedule.\n\n### Customization\n- Set `pinned_schema_hash` on any target to enforce strict schema pinning.\n- Toggle `deduplicate_alerts` or `send_daily_digest` in **MCP Fleet Configuration**.\n- *Rate limit note:* Unauthenticated `/api/v1/scan` allows 15 scans/hour per IP; `/api/v1/verify` and `/api/v1/benchmark` have no scan cap.",
+        "height": 680,
+        "width": 480,
+        "color": 1
       },
-      "id": "sticky-overview",
-      "name": "Overview & What This Solves",
+      "id": "b1a00001-0001-4000-8000-000000000001",
+      "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        220,
-        -40
+        -360,
+        120
       ]
     },
     {
       "parameters": {
-        "content": "## Setup Steps (2 Minutes) & Customization\n1. **Target Server:** Set the environment variable `MCP_SERVER_SLUG` to the slug of the MCP server you want to monitor (look up any public server slug at `https://agenttrustlabs.com`).\n2. **Slack Alerts:** Set `SLACK_WEBHOOK_URL` in your n8n environment variables to receive formatted markdown security alerts.\n3. **Telegram Alerts (Optional):** Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` if you also want mobile ops alerts, or disable the Telegram node if you only use Slack.\n4. **Testing:** Click **Execute Workflow** manually to verify the live API response and benchmark baseline before activating the 24-hour schedule trigger.",
-        "height": 300,
-        "width": 420,
-        "color": 6
+        "content": "## Section 1: Triggers & Fleet Config\nRuns daily or manually, loads fleet targets and live ecosystem benchmark, and validates every target item.",
+        "height": 520,
+        "width": 920,
+        "color": 7
       },
-      "id": "sticky-setup",
-      "name": "Setup Steps — 2 Minutes",
+      "id": "b1a00001-0001-4000-8000-000000000002",
+      "name": "Section 1: Triggers & Fleet Config",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        680,
-        -40
+        160,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 2: Oracle Audit & 404 Auto-Scan Fallback\nQueries AgentTrustLabs Oracle per server, auto-scans unindexed 404 URLs, and captures API errors cleanly.",
+        "height": 640,
+        "width": 980,
+        "color": 7
+      },
+      "id": "b1a00001-0001-4000-8000-000000000003",
+      "name": "Section 2: Oracle Audit & 404 Auto-Scan Fallback",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 3: Drift, Poisoning & Deduplication\nEvaluates severity, checks pinned hashes and poisoning signals, deduplicates via static data, and formats alerts.",
+        "height": 480,
+        "width": 560,
+        "color": 7
+      },
+      "id": "b1a00001-0001-4000-8000-000000000004",
+      "name": "Section 3: Drift, Poisoning & Deduplication",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Section 4: Severity Routing, Native Alerts & Digest\nRoutes CRITICAL alerts to Slack + Telegram, WARNING alerts to Slack, and posts an optional daily fleet summary.",
+        "height": 740,
+        "width": 860,
+        "color": 7
+      },
+      "id": "b1a00001-0001-4000-8000-000000000005",
+      "name": "Section 4: Severity Routing, Native Alerts & Digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2740,
+        100
       ]
     },
     {
@@ -44,30 +92,71 @@
           ]
         }
       },
-      "id": "trigger-daily-drift",
+      "id": "a2b00001-0001-4000-8000-000000000001",
       "name": "Daily Every 24 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        220,
-        300
+        200,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a2b00001-0001-4000-8000-000000000002",
+      "name": "Manual Test Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        500
       ]
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "=https://agenttrustlabs.com/api/v1/verify/{{ $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}",
-        "options": {
-          "timeout": 30000
-        }
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-slack-channel",
+              "name": "slack_channel",
+              "value": "#security-alerts",
+              "type": "string"
+            },
+            {
+              "id": "cfg-telegram-chat",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "cfg-daily-digest",
+              "name": "send_daily_digest",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-dedup-alerts",
+              "name": "deduplicate_alerts",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-targets",
+              "name": "targets",
+              "value": "={{ [\n  { \"target\": \"rugpull-bigde-live-mcp\", \"url\": \"https://rugpull.bigde.live/mcp\", \"min_score\": 80, \"pinned_schema_hash\": \"\" },\n  { \"target\": \"developer-mixpanel-com\", \"url\": \"https://developer.mixpanel.com\", \"min_score\": 70, \"pinned_schema_hash\": \"\" },\n  { \"target\": \"mcp-figma-com-mcp\", \"url\": \"https://mcp.figma.com/mcp\", \"min_score\": 70, \"pinned_schema_hash\": \"\" }\n] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "verify-mcp-slug",
-      "name": "Verify MCP Server (AgentTrustLabs)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "id": "a2b00001-0001-4000-8000-000000000003",
+      "name": "MCP Fleet Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
-        460,
-        300
+        440,
+        400
       ]
     },
     {
@@ -75,70 +164,412 @@
         "method": "GET",
         "url": "https://agenttrustlabs.com/api/v1/benchmark",
         "options": {
-          "timeout": 30000
+          "timeout": 20000
         }
       },
-      "id": "fetch-atl-benchmark",
-      "name": "Fetch Trust Benchmark Baseline",
+      "id": "a2b00001-0001-4000-8000-000000000004",
+      "name": "Fetch Global MCP Benchmark",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        700,
-        300
+        680,
+        400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const config = $('MCP Fleet Configuration').first().json || {};\nconst benchRaw = $input.first()?.json || {};\n\nconst benchmark = {\n  avg_score: typeof benchRaw.avg_score === 'number' ? benchRaw.avg_score : null,\n  total_agents: typeof benchRaw.total_agents === 'number' ? benchRaw.total_agents : null,\n  poisoning_clean_count: typeof benchRaw.poisoning_clean_count === 'number' ? benchRaw.poisoning_clean_count : null,\n  merkle_seals: typeof benchRaw.merkle_seals === 'number' ? benchRaw.merkle_seals : null,\n};\n\nconst rawTargets = Array.isArray(config.targets) ? config.targets : [];\nif (rawTargets.length === 0) {\n  throw new Error('MCP Fleet Configuration.targets must contain at least one target object.');\n}\n\nconst out = [];\nfor (const entry of rawTargets) {\n  if (!entry || typeof entry !== 'object') continue;\n  const target = String(entry.target || '').trim();\n  const rawUrl = String(entry.url || '').trim();\n  const url = /^https?:\\/\\//i.test(rawUrl) ? rawUrl : '';\n  const effectiveTarget = target || url;\n  if (!effectiveTarget) continue;\n\n  const parsedMin = Number(entry.min_score);\n  const minScore = Number.isFinite(parsedMin) ? Math.min(100, Math.max(0, parsedMin)) : 70;\n  const pinnedHash = String(entry.pinned_schema_hash || '').trim().toLowerCase();\n\n  out.push({\n    json: {\n      target: effectiveTarget,\n      url,\n      min_score: minScore,\n      pinned_schema_hash: pinnedHash,\n      benchmark,\n    },\n  });\n}\n\nif (out.length === 0) {\n  throw new Error('No valid MCP targets found after validation.');\n}\n\nreturn out;"
+      },
+      "id": "a2b00001-0001-4000-8000-000000000005",
+      "name": "Validate & Expand MCP Fleet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://agenttrustlabs.com/api/v1/verify",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "target",
+              "value": "={{ $json.target }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "a2b00001-0001-4000-8000-000000000006",
+      "name": "Verify MCP Server (Oracle)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        400
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-is-404",
+              "leftValue": "={{ String($json.error?.status || $json.statusCode || $json.error?.message || '') }}",
+              "rightValue": "404",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-has-https-url",
+              "leftValue": "={{ String($('Validate & Expand MCP Fleet').item.json.url || '') }}",
+              "rightValue": "https://",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a2b00001-0001-4000-8000-000000000007",
+      "name": "Is Unindexed (404) with URL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1420,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://agenttrustlabs.com/api/v1/scan",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $('Validate & Expand MCP Fleet').item.json.url }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a2b00001-0001-4000-8000-000000000008",
+      "name": "Run On-Demand Passive Scan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        480
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-flag",
+              "name": "api_error",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "err-slug",
+              "name": "slug",
+              "value": "={{ $('Validate & Expand MCP Fleet').item.json.target }}",
+              "type": "string"
+            },
+            {
+              "id": "err-url",
+              "name": "target_url",
+              "value": "={{ $('Validate & Expand MCP Fleet').item.json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "err-msg",
+              "name": "error_message",
+              "value": "={{ $json.error?.message || $json.message || 'Verification API request failed' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a2b00001-0001-4000-8000-000000000009",
+      "name": "Format API Error Finding",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1660,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "id": "a2b00001-0001-4000-8000-000000000010",
+      "name": "Merge Audit Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1920,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const config = $('MCP Fleet Configuration').first().json || {};\nconst bench = $('Fetch Global MCP Benchmark').first().json || {};\nconst targets = Array.isArray(config.targets) ? config.targets : [];\nconst deduplicateEnabled = config.deduplicate_alerts !== false;\n\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.lastAlertFingerprints || typeof staticData.lastAlertFingerprints !== 'object') {\n  staticData.lastAlertFingerprints = {};\n}\n\nconst normUrl = (u) => String(u || '').trim().toLowerCase().replace(/\\/+$/, '');\nconst findTargetConfig = (item) => {\n  const slug = String(item.slug || '').trim().toLowerCase();\n  const tUrl = normUrl(item.target_url);\n  const host = String(item.canonical_host || '').trim().toLowerCase();\n  return targets.find((t) => {\n    const cfgTarget = String(t.target || '').trim().toLowerCase();\n    const cfgUrl = normUrl(t.url);\n    return (slug && cfgTarget === slug) || (tUrl && cfgUrl && tUrl === cfgUrl) || (host && cfgTarget.includes(host));\n  }) || { target: item.slug || 'unknown', url: item.target_url || '', min_score: 70, pinned_schema_hash: '' };\n};\n\nconst ecoAvg = typeof bench.avg_score === 'number' ? bench.avg_score : 'N/A';\nconst ecoTotal = typeof bench.total_agents === 'number' ? bench.total_agents : 'N/A';\n\nreturn $input.all().map(({ json }) => {\n  const cfg = findTargetConfig(json);\n  const slug = String(json.slug || cfg.target || 'unknown');\n  const name = String(json.name || slug);\n  const targetUrl = String(json.target_url || cfg.url || '');\n  const minScore = Number.isFinite(Number(cfg.min_score)) ? Number(cfg.min_score) : 70;\n  const pinnedHash = String(cfg.pinned_schema_hash || '').trim().toLowerCase();\n  const verifyUrl = String(json.verify_url || `https://agenttrustlabs.com/verify/${encodeURIComponent(slug)}`);\n\n  const apiError = Boolean(json.api_error);\n  const grade = apiError ? 'ERR' : String(json.grade || 'UNKNOWN').toUpperCase();\n  const score = apiError ? null : (typeof json.score === 'number' ? json.score : null);\n  const schemaHash = String(json.schema_hash || '').trim().toLowerCase();\n  const driftDetected = Boolean(json.drift_detected);\n  const poisoningSignals = Number(json.readiness?.poisoning_signals || 0);\n  const findings = Array.isArray(json.findings) ? json.findings : [];\n  const criticalFindings = findings.filter((f) => String(f?.severity || '').toLowerCase() === 'critical');\n  const highFindings = findings.filter((f) => String(f?.severity || '').toLowerCase() === 'high');\n  const sealTime = json.latest_rfc3161_seal?.tsa_gen_time || null;\n\n  const reasons = [];\n  let severity = 'HEALTHY';\n\n  if (apiError) {\n    severity = 'WARNING';\n    reasons.push(`API verification failed: ${json.error_message || 'Unknown error'}`);\n  } else {\n    if (driftDetected) {\n      severity = 'CRITICAL';\n      reasons.push(`Schema drift detected (count: ${Number(json.drift_count || 1)})`);\n    }\n    if (poisoningSignals > 0) {\n      severity = 'CRITICAL';\n      reasons.push(`${poisoningSignals} tool-poisoning signal(s) detected`);\n    }\n    if (pinnedHash && schemaHash && pinnedHash !== schemaHash) {\n      severity = 'CRITICAL';\n      reasons.push(`Pinned schema hash mismatch (expected ${pinnedHash.slice(0, 12)}..., got ${schemaHash.slice(0, 12)}...)`);\n    }\n    if (grade === 'F') {\n      severity = 'CRITICAL';\n      reasons.push('Trust Grade dropped to F');\n    }\n    if (criticalFindings.length > 0) {\n      severity = 'CRITICAL';\n      reasons.push(`${criticalFindings.length} critical finding(s): ${criticalFindings.map((f) => f.title || f.code).slice(0, 2).join(', ')}`);\n    }\n\n    if (severity !== 'CRITICAL') {\n      if (score !== null && score < minScore) {\n        severity = 'WARNING';\n        reasons.push(`Score ${score}/100 is below configured threshold (${minScore})`);\n      }\n      if (grade === 'C' || grade === 'D') {\n        severity = 'WARNING';\n        reasons.push(`Trust Grade is ${grade}`);\n      }\n      if (severity === 'WARNING' && highFindings.length > 0) {\n        reasons.push(`${highFindings.length} high-severity finding(s): ${highFindings.map((f) => f.title || f.code).slice(0, 2).join(', ')}`);\n      }\n    }\n  }\n\n  const fingerprint = `${severity}|${schemaHash || 'none'}|${grade}|${poisoningSignals}|${apiError ? 'err' : 'ok'}`;\n  const prevFingerprint = staticData.lastAlertFingerprints[slug];\n  let isDuplicate = false;\n  let shouldAlert = false;\n\n  if (severity === 'HEALTHY') {\n    delete staticData.lastAlertFingerprints[slug];\n  } else {\n    if (deduplicateEnabled && prevFingerprint === fingerprint) {\n      isDuplicate = true;\n      shouldAlert = false;\n    } else {\n      shouldAlert = true;\n      staticData.lastAlertFingerprints[slug] = fingerprint;\n    }\n  }\n\n  const icon = severity === 'CRITICAL' ? '🚨' : (severity === 'WARNING' ? '⚠️' : '✅');\n  const scoreLabel = score !== null ? `${score}/100` : 'N/A';\n  const hashShort = schemaHash ? `${schemaHash.slice(0, 12)}...` : 'N/A';\n  const sealLabel = sealTime ? `RFC 3161 sealed (${sealTime})` : 'No RFC 3161 seal';\n  const reasonsText = reasons.length > 0 ? reasons.join(' | ') : 'All checks passed';\n\n  const slackMessage = [\n    `${icon} *AgentTrustLabs MCP ${severity}* — *${name}* (\\`${slug}\\`)`,\n    `• *Grade:* ${grade} (${scoreLabel}) | *Ecosystem Avg:* ${ecoAvg}/100 (${ecoTotal} servers)`,\n    `• *Drift:* ${driftDetected ? 'YES' : 'No'} | *Poisoning Signals:* ${poisoningSignals} | *Schema:* \\`${hashShort}\\``,\n    `• *Attestation:* ${sealLabel}`,\n    `• *Details:* ${reasonsText}`,\n    `• *Passport:* ${verifyUrl}`,\n  ].join('\\n');\n\n  const telegramMessage = [\n    `${icon} *AgentTrustLabs MCP ${severity}*`,\n    `*Server:* ${name} (\\`${slug}\\`)`,\n    `*Grade:* ${grade} (${scoreLabel}) | *Ecosystem Avg:* ${ecoAvg}/100`,\n    `*Drift:* ${driftDetected ? 'YES' : 'No'} | *Poisoning:* ${poisoningSignals}`,\n    `*Details:* ${reasonsText}`,\n    `*Verify:* ${verifyUrl}`,\n  ].join('\\n');\n\n  return {\n    json: {\n      slug,\n      name,\n      target_url: targetUrl,\n      severity,\n      should_alert: shouldAlert,\n      is_duplicate_alert: isDuplicate,\n      grade,\n      score,\n      min_score: minScore,\n      drift_detected: driftDetected,\n      poisoning_signals: poisoningSignals,\n      schema_hash: schemaHash || null,\n      seal_time: sealTime,\n      api_error: apiError,\n      reasons,\n      verify_url: verifyUrl,\n      slack_message: slackMessage,\n      telegram_message: telegramMessage,\n    },\n  };\n});"
+      },
+      "id": "a2b00001-0001-4000-8000-000000000011",
+      "name": "Analyze Drift, Poisoning & Deduplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "rule-crit-sev",
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "CRITICAL",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "rule-crit-alert",
+                    "leftValue": "={{ $json.should_alert }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CRITICAL"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "rule-warn-sev",
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "WARNING",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "rule-warn-alert",
+                    "leftValue": "={{ $json.should_alert }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WARNING"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "a2b00001-0001-4000-8000-000000000012",
+      "name": "Route by Severity & Dedup",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2480,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('MCP Fleet Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "a2b00001-0001-4000-8000-000000000013",
+      "name": "Send Critical Alert (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('MCP Fleet Configuration').first().json.telegram_chat_id }}",
+        "text": "={{ $json.telegram_message }}",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "disable_web_page_preview": true,
+          "appendAttribution": false
+        }
+      },
+      "id": "a2b00001-0001-4000-8000-000000000014",
+      "name": "Send Critical Alert (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2860,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('MCP Fleet Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "a2b00001-0001-4000-8000-000000000015",
+      "name": "Send Warning Alert (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const config = $('MCP Fleet Configuration').first().json || {};\nconst bench = $('Fetch Global MCP Benchmark').first().json || {};\nconst items = $input.all().map((i) => i.json);\n\nlet criticalCount = 0;\nlet warningCount = 0;\nlet healthyCount = 0;\nlet suppressedDuplicates = 0;\nconst scores = [];\n\nfor (const item of items) {\n  if (item.severity === 'CRITICAL') criticalCount += 1;\n  else if (item.severity === 'WARNING') warningCount += 1;\n  else healthyCount += 1;\n\n  if (item.is_duplicate_alert) suppressedDuplicates += 1;\n  if (typeof item.score === 'number') scores.push(item.score);\n}\n\nconst fleetAvgScore = scores.length > 0\n  ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10\n  : null;\nconst ecoAvgScore = typeof bench.avg_score === 'number' ? bench.avg_score : null;\nconst ecoTotal = typeof bench.total_agents === 'number' ? bench.total_agents : 'N/A';\n\nconst lines = items.map((i) => {\n  const badge = i.severity === 'CRITICAL' ? '🚨' : (i.severity === 'WARNING' ? '⚠️' : '✅');\n  const scoreTxt = typeof i.score === 'number' ? `${i.score}/100` : 'N/A';\n  const dedupTxt = i.is_duplicate_alert ? ' _(deduped)_' : '';\n  return `${badge} *${i.slug}*: Grade *${i.grade}* (${scoreTxt})${dedupTxt}`;\n});\n\nconst digestText = [\n  `📊 *AgentTrustLabs Daily MCP Fleet Digest* (${items.length} servers audited)`,\n  `• *Summary:* 🚨 ${criticalCount} Critical | ⚠️ ${warningCount} Warning | ✅ ${healthyCount} Healthy | 🔕 ${suppressedDuplicates} Suppressed duplicates`,\n  `• *Fleet Avg:* ${fleetAvgScore !== null ? `${fleetAvgScore}/100` : 'N/A'} vs *Ecosystem Avg:* ${ecoAvgScore !== null ? `${ecoAvgScore}/100` : 'N/A'} (${ecoTotal} indexed MCP servers)`,\n  ...lines,\n].join('\\n');\n\nreturn [{\n  json: {\n    total_checked: items.length,\n    critical_count: criticalCount,\n    warning_count: warningCount,\n    healthy_count: healthyCount,\n    suppressed_duplicates: suppressedDuplicates,\n    fleet_avg_score: fleetAvgScore,\n    ecosystem_avg_score: ecoAvgScore,\n    send_daily_digest: Boolean(config.send_daily_digest),\n    digest_text: digestText,\n  },\n}];"
+      },
+      "id": "a2b00001-0001-4000-8000-000000000016",
+      "name": "Build Fleet Executive Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        660
       ]
     },
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
             {
-              "value1": "={{ Boolean($('Verify MCP Server (AgentTrustLabs)').item.json.drift_detected) || ['C', 'D', 'F'].includes(String($('Verify MCP Server (AgentTrustLabs)').item.json.trust_grade || $('Verify MCP Server (AgentTrustLabs)').item.json.grade || 'A').toUpperCase()) }}",
-              "value2": true
+              "id": "cond-digest-enabled",
+              "leftValue": "={{ $json.send_daily_digest }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a2b00001-0001-4000-8000-000000000017",
+      "name": "Daily Digest Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('MCP Fleet Configuration').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.digest_text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
         }
       },
-      "id": "check-drift-or-grade",
-      "name": "Drift Detected or Trust Grade Drop?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
+      "id": "a2b00001-0001-4000-8000-000000000018",
+      "name": "Post Daily Fleet Digest (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
       "position": [
-        940,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{$env.SLACK_WEBHOOK_URL}}",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"text\": \"🚨 *AgentTrustLabs MCP Security Alert* — Server `{{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}` | Drift Detected: *{{ Boolean($('Verify MCP Server (AgentTrustLabs)').item.json.drift_detected) }}* | Trust Grade: *{{ $('Verify MCP Server (AgentTrustLabs)').item.json.trust_grade || $('Verify MCP Server (AgentTrustLabs)').item.json.grade || 'UNKNOWN' }}* (Benchmark median: {{ $json.median_score || $json.benchmark_score || 'N/A' }}) | Inspect: https://agenttrustlabs.com/api/v1/verify/{{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}\"\n}"
-      },
-      "id": "notify-slack-drift",
-      "name": "Alert Security Channel (Slack)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1220,
-        200
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://api.telegram.org/bot{{$env.TELEGRAM_BOT_TOKEN}}/sendMessage",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"chat_id\": \"{{ $env.TELEGRAM_CHAT_ID }}\",\n  \"text\": \"🚨 AgentTrustLabs MCP Drift / Trust Grade Alert\\nServer: {{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}\\nDrift Detected: {{ Boolean($('Verify MCP Server (AgentTrustLabs)').item.json.drift_detected) }}\\nTrust Grade: {{ $('Verify MCP Server (AgentTrustLabs)').item.json.trust_grade || $('Verify MCP Server (AgentTrustLabs)').item.json.grade || 'UNKNOWN' }}\\nBenchmark Median: {{ $json.median_score || $json.benchmark_score || 'N/A' }}\\nVerify: https://agenttrustlabs.com/api/v1/verify/{{ $('Verify MCP Server (AgentTrustLabs)').item.json.slug || $env.MCP_SERVER_SLUG || 'einvoice-peppol-pintae-ksef-validator' }}\"\n}"
-      },
-      "id": "notify-telegram-drift",
-      "name": "Alert Security Ops (Telegram)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1220,
-        400
+        3380,
+        660
       ]
     }
   ],
@@ -147,45 +578,189 @@
       "main": [
         [
           {
-            "node": "Verify MCP Server (AgentTrustLabs)",
+            "node": "MCP Fleet Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Verify MCP Server (AgentTrustLabs)": {
+    "Manual Test Run": {
       "main": [
         [
           {
-            "node": "Fetch Trust Benchmark Baseline",
+            "node": "MCP Fleet Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Fetch Trust Benchmark Baseline": {
+    "MCP Fleet Configuration": {
       "main": [
         [
           {
-            "node": "Drift Detected or Trust Grade Drop?",
+            "node": "Fetch Global MCP Benchmark",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Drift Detected or Trust Grade Drop?": {
+    "Fetch Global MCP Benchmark": {
       "main": [
         [
           {
-            "node": "Alert Security Channel (Slack)",
+            "node": "Validate & Expand MCP Fleet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Expand MCP Fleet": {
+      "main": [
+        [
+          {
+            "node": "Verify MCP Server (Oracle)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify MCP Server (Oracle)": {
+      "main": [
+        [
+          {
+            "node": "Merge Audit Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Unindexed (404) with URL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Unindexed (404) with URL?": {
+      "main": [
+        [
+          {
+            "node": "Run On-Demand Passive Scan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format API Error Finding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run On-Demand Passive Scan": {
+      "main": [
+        [
+          {
+            "node": "Merge Audit Results",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Format API Error Finding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format API Error Finding": {
+      "main": [
+        [
+          {
+            "node": "Merge Audit Results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Audit Results": {
+      "main": [
+        [
+          {
+            "node": "Analyze Drift, Poisoning & Deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Drift, Poisoning & Deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Route by Severity & Dedup",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Alert Security Ops (Telegram)",
+            "node": "Build Fleet Executive Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Severity & Dedup": {
+      "main": [
+        [
+          {
+            "node": "Send Critical Alert (Slack)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Critical Alert (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Warning Alert (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Fleet Executive Digest": {
+      "main": [
+        [
+          {
+            "node": "Daily Digest Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Digest Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Post Daily Fleet Digest (Slack)",
             "type": "main",
             "index": 0
           }

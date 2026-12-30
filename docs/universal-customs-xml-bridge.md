@@ -11,7 +11,7 @@
 ```mermaid
 flowchart LR
   W["ERP Shipment Webhook"] --> A["Validate ICS2 Stop-Words & EORI<br/>(Apify Run-Sync)"]
-  A --> B["Bridge to customs.bigde.live<br/>(/api/validate)"]
+  A --> B["Bridge to customs.bigde.live<br/>(/v1/audit-transit)"]
 ```
 
 ## Setup
