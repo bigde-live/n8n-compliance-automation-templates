@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nThis workflow audits a fleet of Model Context Protocol (MCP) servers every 24 hours (or on manual run) against the free **AgentTrustLabs Verification Oracle** (`agenttrustlabs.com/api/v1/verify`) and the live ecosystem benchmark (`/api/v1/benchmark`).\n\n1. **Fleet Expansion & Validation:** Normalizes your configured MCP targets (`target`, `url`, `min_score`, optional `pinned_schema_hash`).\n2. **Oracle Audit + 404 Auto-Scan Fallback:** Queries `/api/v1/verify?target=...` for each server. If a target is not yet indexed (`404`) and has an `https://` URL, it automatically runs an on-demand passive scan via `POST /api/v1/scan`. API/network failures are captured as structured error findings instead of silently dropping.\n3. **Drift, Poisoning & Deduplication:** Flags schema drift (`drift_detected`), prompt-injection signals (`poisoning_signals > 0`), pinned hash mismatches, score drops, and RFC 3161 seal status. Workflow static data deduplicates repeated alerts until the state changes or recovers.\n4. **Severity Routing & Digest:** Sends `CRITICAL` alerts to **Slack** and **Telegram**, `WARNING` alerts to **Slack**, and an optional daily fleet digest to **Slack**.\n\n### Setup\n1. Connect your **Slack** credential to the three Slack nodes and your **Telegram** credential to **Send Critical Alert (Telegram)**.\n2. Open **MCP Fleet Configuration** and update `slack_channel`, `telegram_chat_id`, and the `targets` array (preloaded with 3 public MCP servers from the AgentTrustLabs index).\n3. Click **Execute Workflow** to test end-to-end before activating the 24-hour schedule.\n\n### Customization\n- Set `pinned_schema_hash` on any target to enforce strict schema pinning.\n- Toggle `deduplicate_alerts` or `send_daily_digest` in **MCP Fleet Configuration**.\n- *Rate limit note:* Unauthenticated `/api/v1/scan` allows 15 scans/hour per IP; `/api/v1/verify` and `/api/v1/benchmark` have no scan cap.",
+        "content": "### How it works\nThis workflow audits a fleet of Model Context Protocol (MCP) servers every 24 hours (or on manual run) against the **AgentTrustLabs Verification Oracle** (`agenttrustlabs.com/api/v1/verify`) and live benchmark (`/api/v1/benchmark`), then triages critical findings with **Google Gemini AI** and **GitHub Issues**.\n\n1. **Fleet Expansion & Validation:** Normalizes your configured MCP targets (`target`, `url`, `min_score`, optional `pinned_schema_hash`).\n2. **Oracle Audit + 404 Auto-Scan Fallback:** Queries `/api/v1/verify?target=...`. If unindexed (`404`) with an `https://` URL, automatically runs `POST /api/v1/scan`. API errors become structured findings.\n3. **Drift, Poisoning & Deduplication:** Flags schema drift (`drift_detected`), prompt-injection (`poisoning_signals > 0`), pinned hash mismatches, and score drops. Static data deduplicates repeated alerts.\n4. **AI Remediation & Multi-Channel Incident Response:** Routes `CRITICAL` findings to **Slack**, **Telegram**, and a **Google Gemini** triage chain that opens a remediation **GitHub Issue**, plus `WARNING` alerts and a daily fleet digest to **Slack**.\n\n### Setup\n1. Connect your **Slack**, **Telegram**, **Google Gemini (PaLM) API**, and **GitHub** credentials.\n2. Open **MCP Fleet Configuration** and update `slack_channel`, `telegram_chat_id`, `github_owner`, `github_repo`, and `targets`.\n3. Click **Execute Workflow** to test end-to-end before activating the 24-hour schedule.\n\n### Customization\n- Set `pinned_schema_hash` on any target to enforce strict RFC 8785 schema pinning.\n- Toggle `deduplicate_alerts` or `send_daily_digest` in **MCP Fleet Configuration**.",
         "height": 680,
         "width": 480,
         "color": 1
@@ -67,9 +67,9 @@
     },
     {
       "parameters": {
-        "content": "## Section 4: Severity Routing, Native Alerts & Digest\nRoutes CRITICAL alerts to Slack + Telegram, WARNING alerts to Slack, and posts an optional daily fleet summary.",
-        "height": 740,
-        "width": 860,
+        "content": "## Section 4: Severity Routing, AI Remediation, GitHub & Digest\nRoutes CRITICAL alerts to Slack + Telegram + Gemini AI Triage -> GitHub Issue, WARNING alerts to Slack, and posts an optional daily fleet digest.",
+        "height": 840,
+        "width": 1120,
         "color": 7
       },
       "id": "b1a00001-0001-4000-8000-000000000005",
@@ -145,6 +145,18 @@
               "name": "targets",
               "value": "={{ [\n  { \"target\": \"rugpull-bigde-live-mcp\", \"url\": \"https://rugpull.bigde.live/mcp\", \"min_score\": 80, \"pinned_schema_hash\": \"\" },\n  { \"target\": \"developer-mixpanel-com\", \"url\": \"https://developer.mixpanel.com\", \"min_score\": 70, \"pinned_schema_hash\": \"\" },\n  { \"target\": \"mcp-figma-com-mcp\", \"url\": \"https://mcp.figma.com/mcp\", \"min_score\": 70, \"pinned_schema_hash\": \"\" }\n] }}",
               "type": "array"
+            },
+            {
+              "id": "cfg-github-owner",
+              "name": "github_owner",
+              "value": "your-github-org",
+              "type": "string"
+            },
+            {
+              "id": "cfg-github-repo",
+              "name": "github_repo",
+              "value": "your-mcp-repo",
+              "type": "string"
             }
           ]
         },
@@ -339,7 +351,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const config = $('MCP Fleet Configuration').first().json || {};\nconst bench = $('Fetch Global MCP Benchmark').first().json || {};\nconst targets = Array.isArray(config.targets) ? config.targets : [];\nconst deduplicateEnabled = config.deduplicate_alerts !== false;\n\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.lastAlertFingerprints || typeof staticData.lastAlertFingerprints !== 'object') {\n  staticData.lastAlertFingerprints = {};\n}\n\nconst normUrl = (u) => String(u || '').trim().toLowerCase().replace(/\\/+$/, '');\nconst findTargetConfig = (item) => {\n  const slug = String(item.slug || '').trim().toLowerCase();\n  const tUrl = normUrl(item.target_url);\n  const host = String(item.canonical_host || '').trim().toLowerCase();\n  return targets.find((t) => {\n    const cfgTarget = String(t.target || '').trim().toLowerCase();\n    const cfgUrl = normUrl(t.url);\n    return (slug && cfgTarget === slug) || (tUrl && cfgUrl && tUrl === cfgUrl) || (host && cfgTarget.includes(host));\n  }) || { target: item.slug || 'unknown', url: item.target_url || '', min_score: 70, pinned_schema_hash: '' };\n};\n\nconst ecoAvg = typeof bench.avg_score === 'number' ? bench.avg_score : 'N/A';\nconst ecoTotal = typeof bench.total_agents === 'number' ? bench.total_agents : 'N/A';\n\nreturn $input.all().map(({ json }) => {\n  const cfg = findTargetConfig(json);\n  const slug = String(json.slug || cfg.target || 'unknown');\n  const name = String(json.name || slug);\n  const targetUrl = String(json.target_url || cfg.url || '');\n  const minScore = Number.isFinite(Number(cfg.min_score)) ? Number(cfg.min_score) : 70;\n  const pinnedHash = String(cfg.pinned_schema_hash || '').trim().toLowerCase();\n  const verifyUrl = String(json.verify_url || `https://agenttrustlabs.com/verify/${encodeURIComponent(slug)}`);\n\n  const apiError = Boolean(json.api_error);\n  const grade = apiError ? 'ERR' : String(json.grade || 'UNKNOWN').toUpperCase();\n  const score = apiError ? null : (typeof json.score === 'number' ? json.score : null);\n  const schemaHash = String(json.schema_hash || '').trim().toLowerCase();\n  const driftDetected = Boolean(json.drift_detected);\n  const poisoningSignals = Number(json.readiness?.poisoning_signals || 0);\n  const findings = Array.isArray(json.findings) ? json.findings : [];\n  const criticalFindings = findings.filter((f) => String(f?.severity || '').toLowerCase() === 'critical');\n  const highFindings = findings.filter((f) => String(f?.severity || '').toLowerCase() === 'high');\n  const sealTime = json.latest_rfc3161_seal?.tsa_gen_time || null;\n\n  const reasons = [];\n  let severity = 'HEALTHY';\n\n  if (apiError) {\n    severity = 'WARNING';\n    reasons.push(`API verification failed: ${json.error_message || 'Unknown error'}`);\n  } else {\n    if (driftDetected) {\n      severity = 'CRITICAL';\n      reasons.push(`Schema drift detected (count: ${Number(json.drift_count || 1)})`);\n    }\n    if (poisoningSignals > 0) {\n      severity = 'CRITICAL';\n      reasons.push(`${poisoningSignals} tool-poisoning signal(s) detected`);\n    }\n    if (pinnedHash && schemaHash && pinnedHash !== schemaHash) {\n      severity = 'CRITICAL';\n      reasons.push(`Pinned schema hash mismatch (expected ${pinnedHash.slice(0, 12)}..., got ${schemaHash.slice(0, 12)}...)`);\n    }\n    if (grade === 'F') {\n      severity = 'CRITICAL';\n      reasons.push('Trust Grade dropped to F');\n    }\n    if (criticalFindings.length > 0) {\n      severity = 'CRITICAL';\n      reasons.push(`${criticalFindings.length} critical finding(s): ${criticalFindings.map((f) => f.title || f.code).slice(0, 2).join(', ')}`);\n    }\n\n    if (severity !== 'CRITICAL') {\n      if (score !== null && score < minScore) {\n        severity = 'WARNING';\n        reasons.push(`Score ${score}/100 is below configured threshold (${minScore})`);\n      }\n      if (grade === 'C' || grade === 'D') {\n        severity = 'WARNING';\n        reasons.push(`Trust Grade is ${grade}`);\n      }\n      if (severity === 'WARNING' && highFindings.length > 0) {\n        reasons.push(`${highFindings.length} high-severity finding(s): ${highFindings.map((f) => f.title || f.code).slice(0, 2).join(', ')}`);\n      }\n    }\n  }\n\n  const fingerprint = `${severity}|${schemaHash || 'none'}|${grade}|${poisoningSignals}|${apiError ? 'err' : 'ok'}`;\n  const prevFingerprint = staticData.lastAlertFingerprints[slug];\n  let isDuplicate = false;\n  let shouldAlert = false;\n\n  if (severity === 'HEALTHY') {\n    delete staticData.lastAlertFingerprints[slug];\n  } else {\n    if (deduplicateEnabled && prevFingerprint === fingerprint) {\n      isDuplicate = true;\n      shouldAlert = false;\n    } else {\n      shouldAlert = true;\n      staticData.lastAlertFingerprints[slug] = fingerprint;\n    }\n  }\n\n  const icon = severity === 'CRITICAL' ? '🚨' : (severity === 'WARNING' ? '⚠️' : '✅');\n  const scoreLabel = score !== null ? `${score}/100` : 'N/A';\n  const hashShort = schemaHash ? `${schemaHash.slice(0, 12)}...` : 'N/A';\n  const sealLabel = sealTime ? `RFC 3161 sealed (${sealTime})` : 'No RFC 3161 seal';\n  const reasonsText = reasons.length > 0 ? reasons.join(' | ') : 'All checks passed';\n\n  const slackMessage = [\n    `${icon} *AgentTrustLabs MCP ${severity}* — *${name}* (\\`${slug}\\`)`,\n    `• *Grade:* ${grade} (${scoreLabel}) | *Ecosystem Avg:* ${ecoAvg}/100 (${ecoTotal} servers)`,\n    `• *Drift:* ${driftDetected ? 'YES' : 'No'} | *Poisoning Signals:* ${poisoningSignals} | *Schema:* \\`${hashShort}\\``,\n    `• *Attestation:* ${sealLabel}`,\n    `• *Details:* ${reasonsText}`,\n    `• *Passport:* ${verifyUrl}`,\n  ].join('\\n');\n\n  const telegramMessage = [\n    `${icon} *AgentTrustLabs MCP ${severity}*`,\n    `*Server:* ${name} (\\`${slug}\\`)`,\n    `*Grade:* ${grade} (${scoreLabel}) | *Ecosystem Avg:* ${ecoAvg}/100`,\n    `*Drift:* ${driftDetected ? 'YES' : 'No'} | *Poisoning:* ${poisoningSignals}`,\n    `*Details:* ${reasonsText}`,\n    `*Verify:* ${verifyUrl}`,\n  ].join('\\n');\n\n  return {\n    json: {\n      slug,\n      name,\n      target_url: targetUrl,\n      severity,\n      should_alert: shouldAlert,\n      is_duplicate_alert: isDuplicate,\n      grade,\n      score,\n      min_score: minScore,\n      drift_detected: driftDetected,\n      poisoning_signals: poisoningSignals,\n      schema_hash: schemaHash || null,\n      seal_time: sealTime,\n      api_error: apiError,\n      reasons,\n      verify_url: verifyUrl,\n      slack_message: slackMessage,\n      telegram_message: telegramMessage,\n    },\n  };\n});"
+        "jsCode": "const config = $('MCP Fleet Configuration').first().json || {};\nconst bench = $('Fetch Global MCP Benchmark').first().json || {};\nconst targets = Array.isArray(config.targets) ? config.targets : [];\nconst deduplicateEnabled = config.deduplicate_alerts !== false;\n\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.lastAlertFingerprints || typeof staticData.lastAlertFingerprints !== 'object') {\n  staticData.lastAlertFingerprints = {};\n}\n\nconst normUrl = (u) => String(u || '').trim().toLowerCase().replace(/\\/+$/, '');\nconst findTargetConfig = (item) => {\n  const slug = String(item.slug || '').trim().toLowerCase();\n  const tUrl = normUrl(item.target_url);\n  const host = String(item.canonical_host || '').trim().toLowerCase();\n  return targets.find((t) => {\n    const cfgTarget = String(t.target || '').trim().toLowerCase();\n    const cfgUrl = normUrl(t.url);\n    return (slug && cfgTarget === slug) || (tUrl && cfgUrl && tUrl === cfgUrl) || (host && cfgTarget.includes(host));\n  }) || { target: item.slug || 'unknown', url: item.target_url || '', min_score: 70, pinned_schema_hash: '' };\n};\n\nconst ecoAvg = typeof bench.avg_score === 'number' ? bench.avg_score : 'N/A';\nconst ecoTotal = typeof bench.total_agents === 'number' ? bench.total_agents : 'N/A';\n\nreturn $input.all().map(({ json }) => {\n  const cfg = findTargetConfig(json);\n  const slug = String(json.slug || cfg.target || 'unknown');\n  const name = String(json.name || slug);\n  const targetUrl = String(json.target_url || cfg.url || '');\n  const minScore = Number.isFinite(Number(cfg.min_score)) ? Number(cfg.min_score) : 70;\n  const pinnedHash = String(cfg.pinned_schema_hash || '').trim().toLowerCase();\n  const verifyUrl = String(json.verify_url || `https://agenttrustlabs.com/verify/${encodeURIComponent(slug)}`);\n\n  const apiError = Boolean(json.api_error);\n  const grade = apiError ? 'ERR' : String(json.grade || 'UNKNOWN').toUpperCase();\n  const score = apiError ? null : (typeof json.score === 'number' ? json.score : null);\n  const schemaHash = String(json.schema_hash || '').trim().toLowerCase();\n  const driftDetected = Boolean(json.drift_detected);\n  const poisoningSignals = Number(json.readiness?.poisoning_signals || 0);\n  const findings = Array.isArray(json.findings) ? json.findings : [];\n  const criticalFindings = findings.filter((f) => String(f?.severity || '').toLowerCase() === 'critical');\n  const highFindings = findings.filter((f) => String(f?.severity || '').toLowerCase() === 'high');\n  const sealTime = json.latest_rfc3161_seal?.tsa_gen_time || null;\n\n  const reasons = [];\n  let severity = 'HEALTHY';\n\n  if (apiError) {\n    severity = 'WARNING';\n    reasons.push(`API verification failed: ${json.error_message || 'Unknown error'}`);\n  } else {\n    if (driftDetected) {\n      severity = 'CRITICAL';\n      reasons.push(`Schema drift detected (count: ${Number(json.drift_count || 1)})`);\n    }\n    if (poisoningSignals > 0) {\n      severity = 'CRITICAL';\n      reasons.push(`${poisoningSignals} tool-poisoning signal(s) detected`);\n    }\n    if (pinnedHash && schemaHash && pinnedHash !== schemaHash) {\n      severity = 'CRITICAL';\n      reasons.push(`Pinned schema hash mismatch (expected ${pinnedHash.slice(0, 12)}..., got ${schemaHash.slice(0, 12)}...)`);\n    }\n    if (grade === 'F') {\n      severity = 'CRITICAL';\n      reasons.push('Trust Grade dropped to F');\n    }\n    if (criticalFindings.length > 0) {\n      severity = 'CRITICAL';\n      reasons.push(`${criticalFindings.length} critical finding(s): ${criticalFindings.map((f) => f.title || f.code).slice(0, 2).join(', ')}`);\n    }\n\n    if (severity !== 'CRITICAL') {\n      if (score !== null && score < minScore) {\n        severity = 'WARNING';\n        reasons.push(`Score ${score}/100 is below configured threshold (${minScore})`);\n      }\n      if (grade === 'C' || grade === 'D') {\n        severity = 'WARNING';\n        reasons.push(`Trust Grade is ${grade}`);\n      }\n      if (severity === 'WARNING' && highFindings.length > 0) {\n        reasons.push(`${highFindings.length} high-severity finding(s): ${highFindings.map((f) => f.title || f.code).slice(0, 2).join(', ')}`);\n      }\n    }\n  }\n\n  const fingerprint = `${severity}|${schemaHash || 'none'}|${grade}|${poisoningSignals}|${apiError ? 'err' : 'ok'}`;\n  const prevFingerprint = staticData.lastAlertFingerprints[slug];\n  let isDuplicate = false;\n  let shouldAlert = false;\n\n  if (severity === 'HEALTHY') {\n    delete staticData.lastAlertFingerprints[slug];\n  } else {\n    if (deduplicateEnabled && prevFingerprint === fingerprint) {\n      isDuplicate = true;\n      shouldAlert = false;\n    } else {\n      shouldAlert = true;\n      staticData.lastAlertFingerprints[slug] = fingerprint;\n    }\n  }\n\n  const icon = severity === 'CRITICAL' ? '\ud83d\udea8' : (severity === 'WARNING' ? '\u26a0\ufe0f' : '\u2705');\n  const scoreLabel = score !== null ? `${score}/100` : 'N/A';\n  const hashShort = schemaHash ? `${schemaHash.slice(0, 12)}...` : 'N/A';\n  const sealLabel = sealTime ? `RFC 3161 sealed (${sealTime})` : 'No RFC 3161 seal';\n  const reasonsText = reasons.length > 0 ? reasons.join(' | ') : 'All checks passed';\n\n  const slackMessage = [\n    `${icon} *AgentTrustLabs MCP ${severity}* \u2014 *${name}* (\\`${slug}\\`)`,\n    `\u2022 *Grade:* ${grade} (${scoreLabel}) | *Ecosystem Avg:* ${ecoAvg}/100 (${ecoTotal} servers)`,\n    `\u2022 *Drift:* ${driftDetected ? 'YES' : 'No'} | *Poisoning Signals:* ${poisoningSignals} | *Schema:* \\`${hashShort}\\``,\n    `\u2022 *Attestation:* ${sealLabel}`,\n    `\u2022 *Details:* ${reasonsText}`,\n    `\u2022 *Passport:* ${verifyUrl}`,\n  ].join('\\n');\n\n  const telegramMessage = [\n    `${icon} *AgentTrustLabs MCP ${severity}*`,\n    `*Server:* ${name} (\\`${slug}\\`)`,\n    `*Grade:* ${grade} (${scoreLabel}) | *Ecosystem Avg:* ${ecoAvg}/100`,\n    `*Drift:* ${driftDetected ? 'YES' : 'No'} | *Poisoning:* ${poisoningSignals}`,\n    `*Details:* ${reasonsText}`,\n    `*Verify:* ${verifyUrl}`,\n  ].join('\\n');\n\n  return {\n    json: {\n      slug,\n      name,\n      target_url: targetUrl,\n      severity,\n      should_alert: shouldAlert,\n      is_duplicate_alert: isDuplicate,\n      grade,\n      score,\n      min_score: minScore,\n      drift_detected: driftDetected,\n      poisoning_signals: poisoningSignals,\n      schema_hash: schemaHash || null,\n      seal_time: sealTime,\n      api_error: apiError,\n      reasons,\n      verify_url: verifyUrl,\n      slack_message: slackMessage,\n      telegram_message: telegramMessage,\n    },\n  };\n});"
       },
       "id": "a2b00001-0001-4000-8000-000000000011",
       "name": "Analyze Drift, Poisoning & Deduplicate",
@@ -505,7 +517,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const config = $('MCP Fleet Configuration').first().json || {};\nconst bench = $('Fetch Global MCP Benchmark').first().json || {};\nconst items = $input.all().map((i) => i.json);\n\nlet criticalCount = 0;\nlet warningCount = 0;\nlet healthyCount = 0;\nlet suppressedDuplicates = 0;\nconst scores = [];\n\nfor (const item of items) {\n  if (item.severity === 'CRITICAL') criticalCount += 1;\n  else if (item.severity === 'WARNING') warningCount += 1;\n  else healthyCount += 1;\n\n  if (item.is_duplicate_alert) suppressedDuplicates += 1;\n  if (typeof item.score === 'number') scores.push(item.score);\n}\n\nconst fleetAvgScore = scores.length > 0\n  ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10\n  : null;\nconst ecoAvgScore = typeof bench.avg_score === 'number' ? bench.avg_score : null;\nconst ecoTotal = typeof bench.total_agents === 'number' ? bench.total_agents : 'N/A';\n\nconst lines = items.map((i) => {\n  const badge = i.severity === 'CRITICAL' ? '🚨' : (i.severity === 'WARNING' ? '⚠️' : '✅');\n  const scoreTxt = typeof i.score === 'number' ? `${i.score}/100` : 'N/A';\n  const dedupTxt = i.is_duplicate_alert ? ' _(deduped)_' : '';\n  return `${badge} *${i.slug}*: Grade *${i.grade}* (${scoreTxt})${dedupTxt}`;\n});\n\nconst digestText = [\n  `📊 *AgentTrustLabs Daily MCP Fleet Digest* (${items.length} servers audited)`,\n  `• *Summary:* 🚨 ${criticalCount} Critical | ⚠️ ${warningCount} Warning | ✅ ${healthyCount} Healthy | 🔕 ${suppressedDuplicates} Suppressed duplicates`,\n  `• *Fleet Avg:* ${fleetAvgScore !== null ? `${fleetAvgScore}/100` : 'N/A'} vs *Ecosystem Avg:* ${ecoAvgScore !== null ? `${ecoAvgScore}/100` : 'N/A'} (${ecoTotal} indexed MCP servers)`,\n  ...lines,\n].join('\\n');\n\nreturn [{\n  json: {\n    total_checked: items.length,\n    critical_count: criticalCount,\n    warning_count: warningCount,\n    healthy_count: healthyCount,\n    suppressed_duplicates: suppressedDuplicates,\n    fleet_avg_score: fleetAvgScore,\n    ecosystem_avg_score: ecoAvgScore,\n    send_daily_digest: Boolean(config.send_daily_digest),\n    digest_text: digestText,\n  },\n}];"
+        "jsCode": "const config = $('MCP Fleet Configuration').first().json || {};\nconst bench = $('Fetch Global MCP Benchmark').first().json || {};\nconst items = $input.all().map((i) => i.json);\n\nlet criticalCount = 0;\nlet warningCount = 0;\nlet healthyCount = 0;\nlet suppressedDuplicates = 0;\nconst scores = [];\n\nfor (const item of items) {\n  if (item.severity === 'CRITICAL') criticalCount += 1;\n  else if (item.severity === 'WARNING') warningCount += 1;\n  else healthyCount += 1;\n\n  if (item.is_duplicate_alert) suppressedDuplicates += 1;\n  if (typeof item.score === 'number') scores.push(item.score);\n}\n\nconst fleetAvgScore = scores.length > 0\n  ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10\n  : null;\nconst ecoAvgScore = typeof bench.avg_score === 'number' ? bench.avg_score : null;\nconst ecoTotal = typeof bench.total_agents === 'number' ? bench.total_agents : 'N/A';\n\nconst lines = items.map((i) => {\n  const badge = i.severity === 'CRITICAL' ? '\ud83d\udea8' : (i.severity === 'WARNING' ? '\u26a0\ufe0f' : '\u2705');\n  const scoreTxt = typeof i.score === 'number' ? `${i.score}/100` : 'N/A';\n  const dedupTxt = i.is_duplicate_alert ? ' _(deduped)_' : '';\n  return `${badge} *${i.slug}*: Grade *${i.grade}* (${scoreTxt})${dedupTxt}`;\n});\n\nconst digestText = [\n  `\ud83d\udcca *AgentTrustLabs Daily MCP Fleet Digest* (${items.length} servers audited)`,\n  `\u2022 *Summary:* \ud83d\udea8 ${criticalCount} Critical | \u26a0\ufe0f ${warningCount} Warning | \u2705 ${healthyCount} Healthy | \ud83d\udd15 ${suppressedDuplicates} Suppressed duplicates`,\n  `\u2022 *Fleet Avg:* ${fleetAvgScore !== null ? `${fleetAvgScore}/100` : 'N/A'} vs *Ecosystem Avg:* ${ecoAvgScore !== null ? `${ecoAvgScore}/100` : 'N/A'} (${ecoTotal} indexed MCP servers)`,\n  ...lines,\n].join('\\n');\n\nreturn [{\n  json: {\n    total_checked: items.length,\n    critical_count: criticalCount,\n    warning_count: warningCount,\n    healthy_count: healthyCount,\n    suppressed_duplicates: suppressedDuplicates,\n    fleet_avg_score: fleetAvgScore,\n    ecosystem_avg_score: ecoAvgScore,\n    send_daily_digest: Boolean(config.send_daily_digest),\n    digest_text: digestText,\n  },\n}];"
       },
       "id": "a2b00001-0001-4000-8000-000000000016",
       "name": "Build Fleet Executive Digest",
@@ -571,6 +583,70 @@
         3380,
         660
       ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 600
+        }
+      },
+      "id": "a2b00001-0001-4000-8000-000000000019",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2860,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an MCP AppSec triage engineer. Analyze this critical finding and output concise Markdown remediation steps (max 180 words):\n- Server: {{ $json.slug }} ({{ $json.target }})\n- Grade/Score: {{ $json.grade }} ({{ $json.score }}/100)\n- Reasons: {{ $json.reasons }}\n- Drift detected: {{ $json.drift_detected }} | Poisoning signals: {{ $json.poisoning_signals }}\n- Schema SHA-256: {{ $json.schema_hash }}\n- Passport URL: {{ $json.verify_url }}\n\nProvide: 1) Root-cause hypothesis, 2) Immediate containment step, 3) Verification command."
+      },
+      "id": "a2b00001-0001-4000-8000-000000000020",
+      "name": "AI Security Triage (Gemini)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        2860,
+        -140
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "create",
+        "owner": {
+          "__rl": true,
+          "value": "={{ $('MCP Fleet Configuration').first().json.github_owner }}",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "={{ $('MCP Fleet Configuration').first().json.github_repo }}",
+          "mode": "name"
+        },
+        "title": "=[MCP Security Alert] {{ $('Route by Severity & Dedup').item.json.slug }} \u2014 Grade {{ $('Route by Severity & Dedup').item.json.grade }} ({{ $('Route by Severity & Dedup').item.json.severity }})",
+        "body": "=### Automated MCP Security Finding\n\n- **Server:** `{{ $('Route by Severity & Dedup').item.json.slug }}`\n- **Trust Grade:** **{{ $('Route by Severity & Dedup').item.json.grade }}** ({{ $('Route by Severity & Dedup').item.json.score }}/100)\n- **Passport:** {{ $('Route by Severity & Dedup').item.json.verify_url }}\n- **Reasons:** {{ $('Route by Severity & Dedup').item.json.reasons }}\n\n### AI Triage & Remediation\n{{ $json.text || $json.response || 'Review AgentTrustLabs Trust Passport for full forensic diff.' }}",
+        "labels": [
+          "security",
+          "mcp"
+        ]
+      },
+      "id": "a2b00001-0001-4000-8000-000000000021",
+      "name": "Create GitHub Security Issue",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        3240,
+        -140
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -733,6 +809,11 @@
             "node": "Send Critical Alert (Telegram)",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "AI Security Triage (Gemini)",
+            "type": "main",
+            "index": 0
           }
         ],
         [
@@ -766,6 +847,28 @@
           }
         ],
         []
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Security Triage (Gemini)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Security Triage (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Create GitHub Security Issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },
