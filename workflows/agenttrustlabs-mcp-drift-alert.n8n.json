@@ -571,6 +571,22 @@
         3380,
         660
       ]
+    },
+    {
+      "parameters": {
+        "content": "## Video Tutorial (Step-by-Step)\n\n@[youtube](CHd0Uyw2lPs)\n\nFull walkthrough: MCP schema drift detection, trust grade evaluation, and Slack/Telegram alerts with AgentTrustLabs.",
+        "height": 240,
+        "width": 460,
+        "color": 5
+      },
+      "id": "2ef54533-785c-4253-ab1c-3cea2a1ccf7f",
+      "name": "Sticky Note — Video Tutorial",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        -160
+      ]
     }
   ],
   "connections": {
